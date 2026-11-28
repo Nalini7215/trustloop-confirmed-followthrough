@@ -29,7 +29,7 @@ export function CustomerExperience({ view, setView }: { view: View; setView: (v:
   const { t } = useI18n();
   return (
     <div className="flex justify-center">
-      <div className="flex h-[844px] w-[390px] max-w-full flex-col overflow-hidden rounded-[2.5rem] border-[7px] border-primary bg-card shadow-card">
+      <div className="customer-phone flex h-[844px] w-[390px] max-w-full flex-col overflow-hidden rounded-[2.5rem] border-[7px] border-primary bg-card shadow-card">
         <div className="flex items-center justify-between bg-primary px-5 pb-4 pt-5 text-primary-foreground">
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-6 text-accent" />
@@ -151,7 +151,7 @@ function CustomerCall() {
         <ShieldCheck className="mb-2 size-6 text-accent" />
         {t("verified")}
       </div>
-      <div className="flex flex-col items-center gap-3 py-10 text-center">
+      <div className="customer-call-profile flex flex-col items-center gap-3 py-10 text-center">
         <div className="grid size-20 place-items-center rounded-full bg-secondary text-2xl font-semibold text-primary">
           NW
         </div>

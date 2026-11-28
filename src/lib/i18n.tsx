@@ -2,6 +2,16 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { L, Lang } from "./api";
 
 const dict = {
+  pitchRequest: { en: "Request", th: "ขอนัด" },
+  pitchBrief: { en: "Brief", th: "เตรียมคุย" },
+  pitchApprove: { en: "Summary approve", th: "อนุมัติสรุป" },
+  pitchConfirm: { en: "Customer confirms", th: "ลูกค้ายืนยัน" },
+  pitchNextDay: { en: "Next day", th: "วันถัดไป" },
+  pitchPilot: { en: "Pilot", th: "ทดลอง" },
+  nextStep: { en: "Next presenter step", th: "ขั้นตอนถัดไป" },
+  backStep: { en: "Previous presenter step", th: "ขั้นตอนก่อนหน้า" },
+  viewEducation: { en: "Customer education goal", th: "เป้าหมายการศึกษาลูกค้า" },
+  viewInvitation: { en: "Customer pilot invitation", th: "คำเชิญทดลองของลูกค้า" },
   backendSettings: { en: "Backend settings", th: "ตั้งค่าระบบ" },
   backendUrl: { en: "Backend URL", th: "URL ระบบ" },
   applyConnection: { en: "Save & connect", th: "บันทึกและเชื่อมต่อ" },

@@ -291,8 +291,8 @@ function SummaryPage() {
                   .concat(s.actions)
                   .filter((x) => x.blocked)
                   .map((x) => (
-                    <div key={x.id} className="mt-4 text-xs">
-                      <p className="text-cue-scam line-through">{tr(x.text)}</p>
+                    <div key={x.id} className="trust-enter mt-4 text-xs">
+                      <p className="trust-strike">{tr(x.text)}</p>
                       <p className="mt-1 text-muted-foreground">
                         {x.blockReason ? tr(x.blockReason) : ""}
                       </p>

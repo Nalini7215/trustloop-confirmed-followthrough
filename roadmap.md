@@ -17,3 +17,8 @@
 - [ ] Verify against the real backend — deferred by the user until they connect their server later.
 
 External backend must supply the listed endpoints and allow browser REST/WebSocket access. Mock mode remains a simulation.
+
+## Pitch polish
+- [x] Add 200ms cue/guardrail entrances, red strike animation, and pulsing spike dot.
+- [x] Complete jumpable Malee storyline and guarded left/right keyboard navigation.
+- [x] Verify Thai screens and interactions at 1366×768, run storyline tests, and commit.

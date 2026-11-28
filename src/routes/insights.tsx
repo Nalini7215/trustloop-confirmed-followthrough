@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Play, Check, ShieldCheck, TrendingUp, ArrowUpRight } from "lucide-react";
 import {
@@ -54,6 +54,7 @@ function Insights() {
   const stats = useApi(["insights"], () => api.getInsights()).data;
   const d = useApi(["demo"], () => api.getDemoState("insights")).data;
   const [selected, setSelected] = useState<string | null>(null);
+  useEffect(() => { if (api.mode === "MOCK" && d?.presenterStep === 8) setSelected("th2"); }, [d?.presenterStep]);
   const detail = useApi(["theme", selected], () => selected ? api.getTheme(selected) : Promise.resolve(undefined)).data;
   const products = useApi(["catalogue"], () => api.getCatalogue()).data;
   const theme = detail ?? d?.themes.find((x) => x.id === selected);
@@ -146,6 +147,7 @@ function Insights() {
                           <Badge>{x.category}</Badge>
                           {x.change >= 200 && visible && (
                             <Badge tone="red">
+                              <span aria-hidden className="trust-spike-dot size-1.5 shrink-0 rounded-full bg-cue-scam" />
                               ↑{x.change}% · {t("spike")}
                             </Badge>
                           )}

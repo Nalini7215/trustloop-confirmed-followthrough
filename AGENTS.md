@@ -41,3 +41,4 @@ use the editor.
 
 - Keep external backend transport in `src/lib/live-api.ts`, selected by the stable API facade after hydration; runtime changes dispose sockets/audio and isolate query caches. Why: runtime URLs must never mix live and mock data or leak browser APIs into SSR.
 - Normalize wire events via `live-events.ts` and stream PCM via the streaming encoder and AudioWorklet capture module. Why: cueType/guardType differ from event names and audio must preserve sample timing across blocks.
+- Keep presenter destinations and keyboard guards in `src/lib/presenter.ts`; mock `demoGoto` prepares prior milestones and the current stage's actions. Why: every pitch jump must remain reproducible without intercepting form controls or mutating a live backend's consent.

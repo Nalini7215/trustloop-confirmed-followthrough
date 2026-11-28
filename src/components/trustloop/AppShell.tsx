@@ -1,7 +1,9 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, ChevronUp, RotateCcw, Presentation } from "lucide-react";
-import { api, DEMO_MEETING_ID, getBackendRevision } from "@/lib/api";
+import { ChevronDown, ChevronUp, RotateCcw, Presentation, ArrowLeft, ArrowRight, Smartphone } from "lucide-react";
+import { toast } from "sonner";
+import { presenterSteps as steps, adjacentPresenterStep, isPresenterShortcut } from "@/lib/presenter";
+import { api, getBackendRevision } from "@/lib/api";
 import { BackendSettings } from "./BackendSettings";
 import { useI18n } from "@/lib/i18n";
 import { useApiSync } from "@/lib/use-api";
@@ -109,33 +111,43 @@ function TopBar() {
   );
 }
 
-const steps = [
-  { n: 1, label: "Request", to: "/customer", view: "request" },
-  { n: 2, label: "Brief", to: "/rm/brief" },
-  { n: 3, label: "Live call", to: "/rm/live" },
-  { n: 4, label: "Wrap-up", to: "/rm/wrapup" },
-  { n: 5, label: "Summary", to: "/rm/summary" },
-  { n: 6, label: "Customer app", to: "/customer", view: "confirm" },
-  { n: 7, label: "Next day", to: "/rm" },
-  { n: 8, label: "Insights", to: "/insights" },
-  { n: 9, label: "Pilot", to: "/pilots" },
-  { n: 10, label: "Security", to: "/security" },
-] as const;
-
 function PresenterBar() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [open, setOpen] = useState(true);
   const [active, setActive] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const locked = useRef(false);
+  const stepList = useRef<HTMLDivElement>(null);
 
-  const go = async (s: (typeof steps)[number]) => {
-    setActive(s.n);
-    await api.demoGoto(s.n);
-    if (s.n === 3 && api.mode === "MOCK") await api.startCall(DEMO_MEETING_ID);
-    if (s.to === "/customer")
-      await navigate({ to: "/customer", search: { view: "view" in s ? s.view : "request" } });
-    else await navigate({ to: s.to });
-  };
+  const go = useCallback(async (s: (typeof steps)[number]) => {
+    if (locked.current) return;
+    locked.current = true; setPending(true);
+    try {
+      await api.demoGoto(s.n);
+      if (s.n === 3 && api.mode === "MOCK") await api.replayCall();
+      if (s.to === "/customer") await navigate({ to: "/customer", search: { view: "view" in s ? s.view : "request" } });
+      else await navigate({ to: s.to });
+      setActive(s.n);
+    } catch (error) { toast.error(error instanceof Error ? error.message : t("invalidForm")); }
+    finally { locked.current = false; setPending(false); }
+  }, [navigate, t]);
+  const advance = useCallback((direction: -1 | 1) => {
+    const step = steps.find(s => s.n === adjacentPresenterStep(active, direction));
+    if (step) void go(step);
+  }, [active, go]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isPresenterShortcut(event)) return;
+      event.preventDefault(); advance(event.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [advance]);
+  useEffect(() => {
+    const button = stepList.current?.querySelector('[aria-current="step"]');
+    button?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }, [active]);
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-primary/40 bg-primary text-primary-foreground shadow-card">
@@ -144,19 +156,24 @@ function PresenterBar() {
           variant="ghost"
           onClick={() => setOpen(!open)}
           className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold opacity-90 hover:opacity-100"
-          aria-label="Toggle presenter bar"
+          aria-label={t("presenter")}
         >
           <Presentation className="size-4" />
           {t("presenter")}
           {open ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
         </Button>
+        <Button variant="ghost" size="icon" className="size-8 shrink-0" disabled={pending || active === 1} title={t("backStep")} aria-label={t("backStep")} onClick={() => advance(-1)}><ArrowLeft className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className="size-8 shrink-0" disabled={pending || active === 10} title={t("nextStep")} aria-label={t("nextStep")} onClick={() => advance(1)}><ArrowRight className="size-4" /></Button>
+        {(active === 7 || active === 9) && <Button asChild variant="ghost" size="icon" className="size-8 shrink-0" title={active === 7 ? t("viewEducation") : t("viewInvitation")} aria-label={active === 7 ? t("viewEducation") : t("viewInvitation")}><Link to="/customer" search={{ view: "home" }}><Smartphone className="size-4" /></Link></Button>}
         {open && (
-          <div className="flex flex-1 gap-1 overflow-x-auto">
+          <div ref={stepList} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
             {steps.map((s) => (
               <Button
                 variant="ghost"
                 size="sm"
                 key={s.n}
+                disabled={pending}
+                aria-current={active === s.n ? "step" : undefined}
                 onClick={() => void go(s)}
                 className={cn(
                   "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
@@ -165,12 +182,13 @@ function PresenterBar() {
                     : "bg-primary-foreground/10 hover:bg-primary-foreground/20",
                 )}
               >
-                {s.n} {s.label}
+                {s.n} {t(s.label)}
               </Button>
             ))}
             <Button
               variant="ghost"
               size="sm"
+              disabled={pending}
               onClick={() => {
                 setActive(null);
                 void api.reset().then(() => navigate({ to: "/" }));

@@ -95,6 +95,7 @@ export interface AttackResult {
   pass: boolean;
 }
 export interface DemoState {
+  presenterStep?: number;
   wrapWarnings?: string[];
   consent: Consent;
   connection: "idle" | "connecting" | "in_call" | "ended";

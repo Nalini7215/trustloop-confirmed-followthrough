@@ -268,7 +268,7 @@ function Live() {
                   <div
                     key={c.id}
                     className={cn(
-                      "rounded-xl border-l-4 p-3",
+                      "trust-enter rounded-xl border-l-4 p-3",
                       cueStyle[c.kind].bg,
                       cueStyle[c.kind].border,
                     )}

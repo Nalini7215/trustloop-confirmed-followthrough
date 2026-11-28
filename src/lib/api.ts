@@ -386,7 +386,7 @@ function createMockApi(): TrustLoopApi {
     },
     getSummary: async () => delay(s.summary),
     updateSummaryItem: async (_m, itemId, text) => {
-      const it = [...s.summary.discussed, ...s.summary.actions].find((x) => x.id === itemId);
+      const it = [...(s.summary.driver ?? []), ...s.summary.discussed, ...s.summary.actions].find((x) => x.id === itemId);
       if (it && !it.blocked && text.trim()) it.text = { th: text, en: text };
       s.demo.reviews = [];
       emit();
@@ -466,10 +466,16 @@ function createMockApi(): TrustLoopApi {
     demoGoto: async (step) => {
       const aiOn = s.demo.aiOn;
       doReset();
+      s.demo.presenterStep = step;
+      s.demo.invitation = step >= 9 ? "p1" : null;
       if (step > 1) s.demo.aiOn = aiOn;
       if (step >= 2) meeting(DEMO_MEETING_ID).status = "scheduled";
-      if (step >= 3) s.demo.consent = { recording: true, ai: true, marketing: true };
+      if (step >= 2) s.demo.consent = { recording: true, ai: true, marketing: true };
       if (step >= 4) fastForwardCall();
+      if (step >= 5) {
+        s.demo.reviews = [...REVIEWED_SECTIONS];
+        s.summary.driver = [{ id: "driver-malee", text: { th: "บัญชีถูกอายัดผิดพลาดและเงินคืน ฿350 ยังไม่เข้า", en: "Account frozen in error and the ฿350 refund is still overdue" }, at: 0 }];
+      }
       if (step >= 6) {
         s.demo.reviews = [...REVIEWED_SECTIONS];
         s.summary.status = "rm_approved";
@@ -477,6 +483,15 @@ function createMockApi(): TrustLoopApi {
       if (step >= 7) {
         s.summary.status = "customer_confirmed";
         s.demo.signals.forEach((x) => (x.correct = true));
+        const savings = s.demo.signals.find(x => x.id === "savings");
+        if (savings) {
+          savings.value = "500000";
+          savings.updated = true;
+          savings.text = { th: "ยอดออม ฿500,000", en: "Savings amount ฿500,000" };
+        }
+        s.demo.productResponses["EDU-SAVE"] = "interested";
+        const education = s.recommendations.find(x => x.productId === "EDU-SAVE");
+        if (education) education.status = "accepted";
         s.demo.homeCards = [
           {
             id: "hc1",
@@ -489,7 +504,18 @@ function createMockApi(): TrustLoopApi {
           },
         ];
       }
+      if (step >= 9) {
+        const tuition = s.demo.themes.find(x => x.id === "th2");
+        if (tuition) tuition.status = "Routed";
+        const planner = s.pilots.find(x => x.id === "p1");
+        if (planner) { planner.stage = "Live"; planner.status = "recruiting"; }
+        s.demo.batchStep = 6;
+        s.demo.batchRunning = false;
+        audit("RM", "ส่งประเด็นค่าเทอมและเปิดแผนทดลอง", "Tuition theme routed to product owner; planner launched");
+      }
       emit();
+      if (step === 8) await api.runBatch();
+      if (step === 10) await api.runAttacks();
     },
     listCustomers: async () => delay(s.customers),
     getCatalogue: async () => delay(s.catalogue),

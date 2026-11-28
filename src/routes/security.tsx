@@ -116,7 +116,7 @@ function Security() {
             </h2>
             <div className="max-h-80 space-y-2 overflow-y-auto">
               {d.guardEvents.map((e) => (
-                <div key={e.id} className="border-l-2 border-cue-scam bg-card p-3">
+                <div key={e.id} className="trust-enter border-l-2 border-cue-scam bg-card p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[10px] text-muted-foreground">{e.at}</span>
                     <span className="break-all font-mono text-[10px] font-semibold text-cue-scam">
