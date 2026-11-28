@@ -35,3 +35,6 @@ use the editor.
 - UI labels come from the `src/lib/i18n.tsx` dictionary (TH/EN); content data carries `{ th, en }` pairs. Why: every view has a language toggle.
 - Presenter steps call `api.demoGoto(step)` to force the right state before navigating. Why: the pitch must jump to any step.
 - Cue colours use `cue-opportunity/scam/compliance/tone` tokens in styles.css; blocked items are red + line-through and never shown to customers.
+
+- Expanded demo entities and event contracts are typed in `src/lib/demo-types.ts`; keep operational state inside the API adapter so all five views share one browser-memory simulation.
+- The root content view renders the daily RM workspace, not a marketing page, so the demo opens on actionable customer priorities.

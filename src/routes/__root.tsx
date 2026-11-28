@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { I18nProvider } from "../lib/i18n";
+import { Toaster } from "sonner";
 import { AppShell } from "../components/trustloop/AppShell";
 
 function NotFoundComponent() {
@@ -84,10 +85,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "TrustLoop — RM call copilot" },
-      { name: "description", content: "TrustLoop turns every RM–customer conversation into trusted, confirmed action." },
+      {
+        name: "description",
+        content: "TrustLoop turns every RM–customer conversation into trusted, confirmed action.",
+      },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "TrustLoop — RM call copilot" },
-      { property: "og:description", content: "TrustLoop turns every RM–customer conversation into trusted, confirmed action." },
+      {
+        property: "og:description",
+        content: "TrustLoop turns every RM–customer conversation into trusted, confirmed action.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -135,6 +142,7 @@ function RootComponent() {
       <I18nProvider>
         <AppShell>
           <Outlet />
+          <Toaster richColors />
         </AppShell>
       </I18nProvider>
     </QueryClientProvider>

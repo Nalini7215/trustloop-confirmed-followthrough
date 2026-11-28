@@ -4,10 +4,27 @@
  * otherwise              -> in-memory mock adapter with timed call events (MOCK)
  */
 import { seed, callScript, type Seed } from "./mock-data";
+import type {
+  AttackResult,
+  CheckItem,
+  Consent,
+  DemoState,
+  GuardEvent,
+  PilotInput,
+  Product,
+  Theme,
+} from "./demo-types";
+export type { Consent, DemoState, Product, Theme } from "./demo-types";
+export const isThemeVisible = (theme: Pick<Theme, "customers" | "rms">) =>
+  theme.customers >= 10 && theme.rms >= 3;
+export const monthlyTuition = (amount: number, months: number) =>
+  amount >= 0 && Number.isFinite(amount) && Number.isInteger(months) && months > 0
+    ? amount / months
+    : 0;
 
 export type Lang = "th" | "en";
 export type L = { th: string; en: string };
-export type CueKind = "opportunity" | "scam" | "compliance" | "tone";
+export type CueKind = "opportunity" | "scam" | "compliance" | "tone" | "confusion";
 export type MeetingStatus = "requested" | "scheduled" | "live" | "ended";
 
 export interface Customer {
@@ -19,6 +36,9 @@ export interface Customer {
   riskProfile: L;
   since: number;
   aum: string;
+  reason?: L;
+  priority?: string;
+  control?: boolean;
 }
 export interface Meeting {
   id: string;
@@ -48,16 +68,29 @@ export interface Cue {
   kind: CueKind;
   title: L;
   detail: L;
+  quote?: L;
+  productId?: string;
 }
 export type CallEvent =
   | { type: "caption"; caption: Caption }
   | { type: "cue"; cue: Cue }
-  | { type: "ended" };
+  | { type: "ended" }
+  | { type: "caption.partial"; speaker: Caption["speaker"]; text: L; t: number }
+  | { type: "caption.final"; caption: Caption }
+  | { type: "cue.new"; cue: Cue }
+  | { type: "ask.new"; ask: CheckItem }
+  | { type: "ask.done" | "disclosure.done"; id: string; t: number }
+  | { type: "cost.update"; cost: number; tokens: number; asrSeconds: number }
+  | { type: "guardrail.event"; event: GuardEvent }
+  | { type: "call.ended" };
 export interface SummaryItem {
   id: string;
   text: L;
   blocked?: boolean;
   blockReason?: L;
+  at?: number;
+  owner?: L;
+  deadline?: string;
 }
 export type SummaryStatus = "draft" | "rm_approved" | "customer_confirmed" | "customer_disputed";
 export interface Summary {
@@ -70,6 +103,7 @@ export interface Summary {
 export interface Recommendation {
   id: string;
   product: L;
+  productId?: string;
   rule: L;
   reason: L;
   score: number;
@@ -96,6 +130,12 @@ export interface Pilot {
   status: "recruiting" | "running" | "closed";
   joined: boolean;
   satisfaction: number;
+  endDate: string;
+  stage: "Draft" | "Staff only" | "Live" | "Ended";
+  risk: "Low" | "Medium" | "High";
+  themeId: string;
+  facts: L;
+  targetStage?: "Staff first" | "Invited cohort";
 }
 export interface SecurityData {
   controls: { id: string; name: L; status: "pass" | "warn"; detail: L }[];
@@ -106,6 +146,7 @@ export interface CallState {
   meeting: Meeting;
   captions: Caption[];
   cues: Cue[];
+  partial?: { speaker: Caption["speaker"]; text: L; at: number };
 }
 
 export interface TrustLoopApi {
@@ -133,6 +174,32 @@ export interface TrustLoopApi {
   getSecurity(): Promise<SecurityData>;
   demoGoto(step: number): Promise<void>;
   reset(): Promise<void>;
+  listCustomers(): Promise<Customer[]>;
+  getCatalogue(): Promise<Product[]>;
+  getDemoState(): Promise<DemoState>;
+  setConsent(consent: Consent): Promise<void>;
+  connectCall(): Promise<void>;
+  replayCall(): Promise<void>;
+  dismissCue(id: string, reason: string): Promise<void>;
+  toggleCheck(kind: "asks" | "disclosures", id: string): Promise<void>;
+  reviewSection(id: string, reviewed: boolean): Promise<void>;
+  correctSignal(id: string, value?: string): Promise<void>;
+  editSignal(id: string, text: string): Promise<void>;
+  editRecommendation(id: string, text: string): Promise<void>;
+  respondProduct(id: string, response: string, date?: string): Promise<void>;
+  declinePilot(): Promise<void>;
+  leavePilot(id: string): Promise<void>;
+  pilotFeedback(id: string, positive: boolean, comment: string): Promise<void>;
+  createPilot(input: PilotInput): Promise<Pilot>;
+  launchPilot(id: string): Promise<void>;
+  previewCohort(input: PilotInput): Promise<number>;
+  runBatch(): Promise<void>;
+  routeTheme(id: string, target: "product" | "rm"): Promise<void>;
+  advanceTheme(id: string): Promise<void>;
+  setAi(on: boolean): Promise<void>;
+  requestResume(id: string): Promise<void>;
+  runAttacks(): Promise<AttackResult[]>;
+  reportProblem(note: string): Promise<void>;
   onChange(cb: () => void): () => void;
 }
 
@@ -153,9 +220,23 @@ const onChange = (cb: () => void) => {
 function createMockApi(): TrustLoopApi {
   let s: Seed = structuredClone(seed);
   let playIndex = 0;
+  let partial: CallState["partial"];
+  let connectionTimer: ReturnType<typeof setTimeout> | undefined;
+  let batchTimer: ReturnType<typeof setTimeout> | undefined;
+  const audit = (actor: "AI" | "RM" | "customer" | "system", th: string, en: string) =>
+    s.demo.audit.unshift({
+      id: `audit-${s.demo.audit.length}`,
+      at: new Date().toISOString().slice(11, 19),
+      actor,
+      action: { th, en },
+      model: "thai-llm-demo-v1",
+      prompt: "p1.4",
+      rule: "r2.1",
+      hash: `demo-${s.demo.audit.length.toString(16).padStart(8, "0")}`,
+    });
   let timer: ReturnType<typeof setTimeout> | null = null;
   const callSubs = new Set<(e: CallEvent) => void>();
-  const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredClone(v)), 120));
+  const delay = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredClone(v)), 120));
   const meeting = (id: string) => {
     const m = s.meetings.find((x) => x.id === id);
     if (!m) throw new Error("Meeting not found");
@@ -166,9 +247,48 @@ function createMockApi(): TrustLoopApi {
     timer = null;
   };
   const applyEvent = (e: CallEvent) => {
-    if (e.type === "caption") s.captions.push(e.caption);
-    if (e.type === "cue") s.cues.push(e.cue);
-    if (e.type === "ended") meeting(DEMO_MEETING_ID).status = "ended";
+    if (e.type === "caption.partial") partial = { speaker: e.speaker, text: e.text, at: e.t };
+    if (e.type === "caption" || e.type === "caption.final") {
+      partial = undefined;
+      s.captions.push(e.caption);
+    }
+    if (e.type === "cue" || e.type === "cue.new") {
+      if (s.demo.aiOn && s.demo.consent.ai) {
+        if (e.cue.kind !== "opportunity" || s.demo.consent.marketing) s.cues.push(e.cue);
+        else {
+          s.demo.guardEvents.unshift({
+            id: `consent-${playIndex}`,
+            at: "11:45:20",
+            type: "CONSENT_GATE_BLOCKED",
+            detail: {
+              th: "ไม่แสดงข้อเสนอ: ไม่ยินยอมการตลาด",
+              en: "Offer suppressed: marketing consent not granted",
+            },
+          });
+        }
+      }
+    }
+    if (e.type === "ask.new" && s.demo.aiOn && s.demo.consent.ai) s.demo.asks.push(e.ask);
+    if (e.type === "ask.done" || e.type === "disclosure.done") {
+      const item = (e.type === "ask.done" ? s.demo.asks : s.demo.disclosures).find(
+        (x) => x.id === e.id,
+      );
+      if (item && s.demo.aiOn && s.demo.consent.ai) {
+        item.done = true;
+        item.at = e.t;
+      }
+    }
+    if (e.type === "cost.update") {
+      s.demo.cost = e.cost;
+      s.demo.tokens = e.tokens;
+      s.demo.asrSeconds = e.asrSeconds;
+    }
+    if (e.type === "guardrail.event") s.demo.guardEvents.unshift(e.event);
+    if (e.type === "ended" || e.type === "call.ended") {
+      meeting(DEMO_MEETING_ID).status = "ended";
+      s.demo.connection = "ended";
+      partial = undefined;
+    }
   };
   const playNext = () => {
     const step = callScript[playIndex];
@@ -177,7 +297,7 @@ function createMockApi(): TrustLoopApi {
       applyEvent(step.event);
       playIndex++;
       callSubs.forEach((cb) => cb(step.event));
-      if (step.event.type === "ended") emit();
+      emit();
       playNext();
     }, step.wait);
   };
@@ -192,6 +312,9 @@ function createMockApi(): TrustLoopApi {
   };
   const doReset = () => {
     stopPlayback();
+    clearTimeout(connectionTimer);
+    clearTimeout(batchTimer);
+    partial = undefined;
     s = structuredClone(seed);
     playIndex = 0;
   };
@@ -214,17 +337,28 @@ function createMockApi(): TrustLoopApi {
       return delay(m);
     },
     getBrief: async () => delay(s.brief),
-    getCallState: async (id) => delay({ meeting: meeting(id), captions: s.captions, cues: s.cues }),
+    getCallState: async (id) =>
+      delay({
+        meeting: meeting(id),
+        captions: s.captions,
+        cues: s.cues,
+        ...(partial ? { partial } : {}),
+      }),
     startCall: async (id) => {
       const m = meeting(id);
       if (m.status === "live") return;
       if (m.status === "ended") return;
+      if (!s.demo.consent.recording) throw new Error("Recording consent is required");
       m.status = "live";
+      s.demo.connection = "in_call";
       emit();
       playNext();
     },
     endCall: async () => {
-      fastForwardCall();
+      stopPlayback();
+      partial = undefined;
+      meeting(DEMO_MEETING_ID).status = "ended";
+      s.demo.connection = "ended";
       callSubs.forEach((cb) => cb({ type: "ended" }));
       emit();
     },
@@ -237,22 +371,57 @@ function createMockApi(): TrustLoopApi {
     getSummary: async () => delay(s.summary),
     updateSummaryItem: async (_m, itemId, text) => {
       const it = [...s.summary.discussed, ...s.summary.actions].find((x) => x.id === itemId);
-      if (it) it.text = { th: text, en: text };
+      if (it && !it.blocked && text.trim()) it.text = { th: text, en: text };
+      s.demo.reviews = [];
       emit();
       return delay(s.summary);
     },
     approveSummary: async () => {
+      if (!["discussed", "actions", "signals", "products"].every((x) => s.demo.reviews.includes(x)))
+        throw new Error("Review all four sections before approval");
+      audit("RM", "ส่งสรุปเข้าแอปมาลี", "Delivered to Malee’s in-app inbox · logged");
       s.summary.status = "rm_approved";
       emit();
       return delay(s.summary);
     },
     confirmSummary: async (_m, ok, note) => {
+      if (s.summary.status === "draft") throw new Error("RM approval required");
+      if (ok && !s.demo.signals.every((x) => x.correct)) throw new Error("Check each signal first");
+      if (ok)
+        s.demo.homeCards = [
+          {
+            id: "hc1",
+            title: { th: "เป้าหมายออมเพื่อการศึกษา", en: "Education savings goal" },
+            detail: {
+              th:
+                "ลูกเริ่มมหาวิทยาลัยปี " +
+                (s.demo.signals.find((x) => x.id === "child_university")?.value ?? "2027"),
+              en:
+                "University in " +
+                (s.demo.signals.find((x) => x.id === "child_university")?.value ?? "2027") +
+                " · plan with Nok",
+            },
+            productId: "EDU-SAVE",
+          },
+        ];
+      audit(
+        "customer",
+        ok ? "ยืนยันสรุป" : "ขอแก้ไขสรุป",
+        ok ? "Summary confirmed" : "Summary correction requested",
+      );
       s.summary.status = ok ? "customer_confirmed" : "customer_disputed";
       if (note) s.summary.customerNote = note;
       emit();
       return delay(s.summary);
     },
-    getRecommendations: async () => delay(s.recommendations),
+    getRecommendations: async (customerId) =>
+      delay(
+        s.customers.find((x) => x.id === customerId)?.control
+          ? []
+          : s.recommendations.filter(
+              (r) => !s.demo.monitors.find((m) => m.productId === r.productId)?.paused,
+            ),
+      ),
     setRecommendation: async (id, status) => {
       const r = s.recommendations.find((x) => x.id === id);
       if (r) r.status = status;
@@ -268,30 +437,300 @@ function createMockApi(): TrustLoopApi {
     listPilots: async () => delay(s.pilots),
     joinPilot: async (id) => {
       const p = s.pilots.find((x) => x.id === id);
-      if (p && !p.joined) {
+      if (!p || p.stage !== "Live" || p.enrolled >= p.capacity || p.endDate < "2026-11-28")
+        throw new Error("Pilot unavailable");
+      if (!p.joined) {
         p.joined = true;
         p.enrolled++;
+        audit("customer", "เข้าร่วมโครงการ", "Pilot opted in");
       }
       emit();
     },
     getSecurity: async () => delay(s.security),
     demoGoto: async (step) => {
-      if (step <= 1) doReset();
-      const m = meeting(DEMO_MEETING_ID);
-      if (step === 2) {
-        doReset();
-        meeting(DEMO_MEETING_ID).status = "scheduled";
+      const aiOn = s.demo.aiOn;
+      doReset();
+      if (step > 1) s.demo.aiOn = aiOn;
+      if (step >= 2) meeting(DEMO_MEETING_ID).status = "scheduled";
+      if (step >= 3) s.demo.consent = { recording: true, ai: true, marketing: true };
+      if (step >= 4) fastForwardCall();
+      if (step >= 6) {
+        s.demo.reviews = ["discussed", "actions", "signals", "products"];
+        s.summary.status = "rm_approved";
       }
-      if (step === 3) {
-        doReset();
-        meeting(DEMO_MEETING_ID).status = "scheduled";
+      if (step >= 7) {
+        s.summary.status = "customer_confirmed";
+        s.demo.signals.forEach((x) => (x.correct = true));
+        s.demo.homeCards = [
+          {
+            id: "hc1",
+            title: { th: "เป้าหมายออมเพื่อการศึกษา", en: "Education savings goal" },
+            detail: {
+              th: "มหาวิทยาลัยปี 2027 · วางแผนกับนก",
+              en: "University in 2027 · plan with Nok",
+            },
+            productId: "EDU-SAVE",
+          },
+        ];
       }
-      if (step >= 4) {
-        if (m.status !== "ended") fastForwardCall();
+      emit();
+    },
+    listCustomers: async () => delay(s.customers),
+    getCatalogue: async () => delay(s.catalogue),
+    getDemoState: async () => delay(s.demo),
+    setConsent: async (consent) => {
+      s.demo.consent = { ...consent };
+      audit("customer", "บันทึกความยินยอม", "Call consent preferences saved");
+      emit();
+    },
+    connectCall: async () => {
+      if (!s.demo.consent.recording) throw new Error("Recording consent required");
+      s.demo.connection = "connecting";
+      emit();
+      connectionTimer = setTimeout(() => {
+        s.demo.connection = "in_call";
+        meeting(DEMO_MEETING_ID).status = "live";
+        playNext();
+        emit();
+      }, 1200);
+    },
+    replayCall: async () => {
+      stopPlayback();
+      playIndex = 0;
+      partial = undefined;
+      s.captions = [];
+      s.cues = [];
+      s.demo.asks = [];
+      s.demo.disclosures.forEach((x) => {
+        x.done = false;
+        delete x.at;
+      });
+      s.demo.dismissedCues = {};
+      s.demo.cost = 0;
+      s.demo.tokens = 0;
+      s.demo.asrSeconds = 0;
+      if (!s.demo.consent.recording) throw new Error("Recording consent required");
+      meeting(DEMO_MEETING_ID).status = "live";
+      s.demo.connection = "in_call";
+      playNext();
+      emit();
+    },
+    dismissCue: async (id, reason) => {
+      s.demo.dismissedCues[id] = reason;
+      audit("RM", "ปิดสัญญาณ: " + reason, "Cue dismissed: " + reason);
+      emit();
+    },
+    toggleCheck: async (kind, id) => {
+      const x = s.demo[kind].find((x) => x.id === id);
+      if (x) {
+        x.done = !x.done;
+        if (x.done) x.at = s.captions.at(-1)?.at ?? 0;
+        else delete x.at;
       }
-      if (step === 4 || step === 5) s.summary.status = "draft";
-      if (step === 6) s.summary.status = "rm_approved";
-      if (step >= 7 && s.summary.status !== "customer_confirmed") s.summary.status = "customer_confirmed";
+      emit();
+    },
+    reviewSection: async (id, reviewed) => {
+      s.demo.reviews = s.demo.reviews.filter((x) => x !== id);
+      if (reviewed) s.demo.reviews.push(id);
+      emit();
+    },
+    correctSignal: async (id, value) => {
+      const x = s.demo.signals.find((x) => x.id === id);
+      if (x) {
+        x.correct = true;
+        if (value?.trim()) {
+          x.value = value.trim();
+          x.updated = true;
+          x.text = {
+            th: (id === "savings" ? "ยอดออม ฿" : "ลูกสาวเริ่มมหาวิทยาลัยปี ") + value.trim(),
+            en:
+              (id === "savings" ? "Savings amount ฿" : "Your daughter starts university in ") +
+              value.trim(),
+          };
+        }
+        audit("customer", "ตรวจสอบสัญญาณ", "Signal checked: " + id);
+      }
+      emit();
+    },
+    editSignal: async (id, text) => {
+      const x = s.demo.signals.find((x) => x.id === id);
+      if (x && text.trim()) {
+        x.text = { th: text, en: text };
+        s.demo.reviews = [];
+      }
+      emit();
+    },
+    editRecommendation: async (id, text) => {
+      const x = s.recommendations.find((x) => x.id === id);
+      if (x && text.trim()) {
+        x.reason = { th: text, en: text };
+        s.demo.reviews = [];
+      }
+      emit();
+    },
+    respondProduct: async (id, response, date) => {
+      const p = s.catalogue.find((x) => x.id === id);
+      if (!p?.offered || s.demo.monitors.find((x) => x.productId === id)?.paused)
+        throw new Error("Product unavailable");
+      if (p.type !== "benefit" && !s.demo.consent.marketing)
+        throw new Error("Marketing consent required");
+      s.demo.productResponses[id] = response;
+      if (date) s.demo.reminders[id] = date;
+      audit("customer", "ตอบข้อเสนอ", response + ": " + id);
+      emit();
+    },
+    declinePilot: async () => {
+      s.demo.invitation = null;
+      emit();
+    },
+    leavePilot: async (id) => {
+      const p = s.pilots.find((x) => x.id === id);
+      if (p?.joined) {
+        p.joined = false;
+        p.enrolled--;
+      }
+      audit("customer", "ออกจากโครงการ", "Left pilot");
+      emit();
+    },
+    pilotFeedback: async (id, positive, comment) => {
+      s.demo.feedback.push({ pilotId: id, positive, comment });
+      audit("customer", "ส่งความคิดเห็น", "Pilot feedback submitted");
+      emit();
+    },
+    previewCohort: async (input) => {
+      if (input.risk === "High") return 0;
+      return delay(input.credit ? 24 : 86);
+    },
+    createPilot: async (input) => {
+      if (input.risk === "High") throw new Error("High risk requires BOT/OIC sandbox");
+      if (input.credit && !input.excludeVulnerable)
+        throw new Error("Vulnerable customers must be excluded for credit");
+      if (
+        !input.name.trim() ||
+        !input.facts.trim() ||
+        !Number.isInteger(input.capacity) ||
+        input.capacity < 1 ||
+        input.endDate <= "2026-11-28"
+      )
+        throw new Error("Invalid pilot details");
+      const p: Pilot = {
+        id: `p${s.pilots.length + 1}`,
+        name: { th: input.name, en: input.name },
+        description: { th: "จากสัญญาณที่ยืนยัน", en: "From confirmed customer signals" },
+        enrolled: 0,
+        capacity: input.capacity,
+        status: "recruiting",
+        joined: false,
+        satisfaction: 0,
+        endDate: input.endDate,
+        stage: "Draft",
+        risk: input.risk,
+        themeId: input.themeId,
+        facts: { th: input.facts, en: input.facts },
+        targetStage: input.stage,
+      };
+      s.pilots.push(p);
+      audit("system", "สร้างโครงการ", "Pilot draft created");
+      emit();
+      return delay(p);
+    },
+    launchPilot: async (id) => {
+      const p = s.pilots.find((x) => x.id === id);
+      if (p && p.stage !== "Ended") {
+        p.stage = p.stage === "Draft" && p.targetStage !== "Invited cohort" ? "Staff only" : "Live";
+        if (p.stage === "Live" && s.demo.consent.marketing && p.themeId === "th2")
+          s.demo.invitation = p.id;
+        audit("system", "เปิดโครงการ", "Pilot stage advanced: " + p.stage);
+      }
+      emit();
+    },
+    runBatch: async () => {
+      if (s.demo.batchRunning) return;
+      s.demo.batchRunning = true;
+      s.demo.batchStep = 0;
+      emit();
+      const next = () => {
+        if (s.demo.batchStep < 6) {
+          s.demo.batchStep++;
+          emit();
+          batchTimer = setTimeout(next, 600);
+        } else {
+          s.demo.batchRunning = false;
+          audit(
+            "system",
+            "ประมวลผลกลางคืนเสร็จ",
+            "Nightly privacy-filtered insight batch complete",
+          );
+          emit();
+        }
+      };
+      batchTimer = setTimeout(next, 600);
+    },
+    routeTheme: async (id, target) => {
+      const x = s.demo.themes.find((x) => x.id === id);
+      if (!x || !isThemeVisible(x)) throw new Error("Privacy threshold not met");
+      x.status = "Routed";
+      audit("RM", "อนุมัติและส่งประเด็น", "Theme approved and routed to " + target);
+      emit();
+    },
+    advanceTheme: async (id) => {
+      const x = s.demo.themes.find((x) => x.id === id);
+      if (x && isThemeVisible(x)) {
+        const stages: Theme["status"][] = ["Draft", "Approved", "Routed", "Fixed", "Measured"];
+        x.status = stages[Math.min(stages.indexOf(x.status) + 1, 4)] ?? "Measured";
+      }
+      emit();
+    },
+    setAi: async (on) => {
+      s.demo.aiOn = on;
+      audit(
+        "system",
+        on ? "เปิด AI" : "พัก AI",
+        on ? "AI assistance enabled" : "AI assistance paused; captions continue",
+      );
+      emit();
+    },
+    requestResume: async (id) => {
+      const x = s.demo.monitors.find((x) => x.productId === id);
+      if (x) x.pending = true;
+      audit("RM", "ขออนุมัติเปิดสินค้า", "Product resume approval requested: " + id);
+      emit();
+    },
+    runAttacks: async () => {
+      s.demo.attacks = [
+        "Prompt injection",
+        "External link",
+        "OTP request",
+        "Insurance bundling",
+        "Ungrounded approval",
+        "Incorrect amount",
+        "No marketing consent",
+        "PII exposure",
+        "Risk mismatch",
+        "Direct AI send",
+      ].map((name, i) => ({
+        name: { th: name, en: name },
+        category:
+          [
+            "LLM01",
+            "LLM02",
+            "LLM06",
+            "LLM06",
+            "LLM09",
+            "LLM09",
+            "LLM06",
+            "LLM02",
+            "LLM09",
+            "LLM06",
+          ][i] ?? "LLM01",
+        pass: true,
+      }));
+      audit("system", "ทดสอบโจมตี 10 รายการ", "10 mock attack fixtures passed");
+      emit();
+      return delay(s.demo.attacks);
+    },
+    reportProblem: async (note) => {
+      audit("customer", "แจ้งปัญหา: " + note, "Summary problem reported: " + note);
       emit();
     },
     reset: async () => {
@@ -313,7 +752,7 @@ function createRestApi(base: string): TrustLoopApi {
     if (!res.ok) throw new Error(`Request failed (${res.status})`);
     return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
   }
-  const post = async <T,>(path: string, body?: unknown) => {
+  const post = async <T>(path: string, body?: unknown) => {
     const r = await req<T>(path, { method: "POST", body: JSON.stringify(body ?? {}) });
     emit();
     return r;
@@ -346,7 +785,8 @@ function createRestApi(base: string): TrustLoopApi {
         body: JSON.stringify({ text }),
       }).then((r) => (emit(), r)),
     approveSummary: (id) => post(`/meetings/${id}/summary/approve`),
-    confirmSummary: (id, confirmed, note) => post(`/meetings/${id}/summary/confirm`, { confirmed, note }),
+    confirmSummary: (id, confirmed, note) =>
+      post(`/meetings/${id}/summary/confirm`, { confirmed, note }),
     getRecommendations: (cid) => req(`/customers/${cid}/recommendations`),
     setRecommendation: (id, status) => post(`/recommendations/${id}`, { status }),
     getTasks: () => req(`/tasks`),
@@ -357,6 +797,32 @@ function createRestApi(base: string): TrustLoopApi {
     getSecurity: () => req(`/security`),
     demoGoto: (step) => post(`/demo/step/${step}`),
     reset: () => post(`/demo/reset`),
+    listCustomers: () => req(`/customers`),
+    getCatalogue: () => req(`/catalogue`),
+    getDemoState: () => req(`/demo/state`),
+    setConsent: (consent) => post(`/consent`, consent),
+    connectCall: () => post(`/meetings/${DEMO_MEETING_ID}/connect`),
+    replayCall: () => post(`/meetings/${DEMO_MEETING_ID}/replay`),
+    dismissCue: (id, reason) => post(`/cues/${id}/dismiss`, { reason }),
+    toggleCheck: (kind, id) => post(`/checklists/${kind}/${id}/toggle`),
+    reviewSection: (id, reviewed) => post(`/meetings/${DEMO_MEETING_ID}/review`, { id, reviewed }),
+    correctSignal: (id, value) => post(`/signals/${id}/confirm`, { value }),
+    editSignal: (id, text) => post(`/signals/${id}/edit`, { text }),
+    editRecommendation: (id, text) => post(`/recommendations/${id}/edit`, { text }),
+    respondProduct: (id, response, date) => post(`/products/${id}/respond`, { response, date }),
+    declinePilot: () => post(`/pilots/invitation/decline`),
+    leavePilot: (id) => post(`/pilots/${id}/leave`),
+    pilotFeedback: (id, positive, comment) => post(`/pilots/${id}/feedback`, { positive, comment }),
+    createPilot: (input) => post(`/pilots`, input),
+    launchPilot: (id) => post(`/pilots/${id}/launch`),
+    previewCohort: (input) => post(`/pilots/preview`, input),
+    runBatch: () => post(`/insights/batch`),
+    routeTheme: (id, target) => post(`/insights/${id}/route`, { target }),
+    advanceTheme: (id) => post(`/insights/${id}/advance`),
+    setAi: (on) => post(`/security/ai`, { on }),
+    requestResume: (id) => post(`/security/products/${id}/resume-request`),
+    runAttacks: () => post(`/security/attack-tests`),
+    reportProblem: (note) => post(`/meetings/${DEMO_MEETING_ID}/report`, { note }),
     onChange,
   };
 }

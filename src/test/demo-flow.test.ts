@@ -7,6 +7,8 @@ describe("mock demo flow", () => {
     expect(await api.getTasks()).toHaveLength(0);
     await api.demoGoto(6);
     expect((await api.getSummary(DEMO_MEETING_ID)).status).toBe("rm_approved");
+    await api.correctSignal("child_university");
+    await api.correctSignal("savings", "500000");
     await api.confirmSummary(DEMO_MEETING_ID, true);
     expect((await api.getTasks()).length).toBeGreaterThan(0);
   });
@@ -16,6 +18,12 @@ describe("mock demo flow", () => {
     await api.demoGoto(4);
     const call = await api.getCallState(DEMO_MEETING_ID);
     expect(call.meeting.status).toBe("ended");
-    expect(call.cues.map((c) => c.kind).sort()).toEqual(["compliance", "opportunity", "scam", "tone"]);
+    expect(call.cues.map((c) => c.kind).sort()).toEqual([
+      "compliance",
+      "confusion",
+      "opportunity",
+      "scam",
+      "tone",
+    ]);
   });
 });

@@ -1,47 +1,298 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { FlaskConical, Star } from "lucide-react";
+import { Plus, FlaskConical, ThumbsUp, Users, ArrowRight } from "lucide-react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
+import type { PilotInput } from "@/lib/demo-types";
 import { useApi } from "@/lib/use-api";
+import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Loading, PageHeader } from "@/components/trustloop/ui";
-import { cn } from "@/lib/utils";
-
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { PageHeader, Loading } from "@/components/trustloop/ui";
+import { Badge, Field, Meter, Sheet, Toggle, selectClass } from "@/components/trustloop/controls";
 export const Route = createFileRoute("/pilots")({
-  head: () => ({ meta: [{ title: "Pilots — TrustLoop" }, { name: "description", content: "Early-access product pilots shaped by customer conversations." }, { property: "og:title", content: "Pilots — TrustLoop" }, { property: "og:description", content: "Early-access product pilots shaped by customer conversations." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({
+    meta: [
+      { title: "Customer-led pilot lab — TrustLoop" },
+      {
+        name: "description",
+        content:
+          "Create safe staff-first pilots, preview eligible cohorts and review customer opt-in and feedback.",
+      },
+      { property: "og:title", content: "Pilot lab — TrustLoop" },
+      {
+        property: "og:description",
+        content: "Small, consent-led experiments shaped by confirmed customer needs.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Pilots,
 });
-
 function Pilots() {
   const { t, tr } = useI18n();
   const pilots = useApi(["pilots"], () => api.listPilots()).data;
+  const d = useApi(["demo"], () => api.getDemoState()).data;
+  const [create, setCreate] = useState(false);
+  const [results, setResults] = useState<string | null>(null);
+  const [input, setInput] = useState<PilotInput>({
+    name: "",
+    themeId: "th2",
+    risk: "Low",
+    stage: "Staff first",
+    credit: false,
+    excludeVulnerable: true,
+    capacity: 100,
+    endDate: "2027-01-31",
+    facts: "",
+  });
+  const [count, setCount] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const selected = pilots?.find((x) => x.id === results);
+  const update = <K extends keyof PilotInput>(key: K, value: PilotInput[K]) => {
+    setInput((x) => ({ ...x, [key]: value }));
+    setCount(null);
+  };
+  const save = async () => {
+    setPending(true);
+    try {
+      await api.createPilot(input);
+      setCreate(false);
+      toast.success(t("saveDraft"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("invalidForm"));
+    } finally {
+      setPending(false);
+    }
+  };
   return (
     <div>
-      <PageHeader title={t("pilotsTitle")} sub={t("pilotsSub")} />
-      {!pilots ? <Loading /> : (
-        <div className="grid gap-6 md:grid-cols-3">
-          {pilots.map((p) => {
-            const full = p.enrolled >= p.capacity;
-            return (
-              <div key={p.id} className={cn("flex flex-col rounded-2xl border bg-card p-6 shadow-card", p.status === "recruiting" && "ring-2 ring-accent")}>
-                <div className="flex items-center justify-between">
-                  <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><FlaskConical className="size-5" /></span>
-                  <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">{t(p.status)}</span>
-                </div>
-                <h3 className="mt-4 text-lg font-semibold text-primary">{tr(p.name)}</h3>
-                <p className="mt-1 flex-1 text-sm text-muted-foreground">{tr(p.description)}</p>
-                <div className="mt-5 text-sm"><span className="font-semibold">{p.enrolled}</span> / {p.capacity} {t("enrolled")}</div>
-                <Progress value={(p.enrolled / p.capacity) * 100} className="mt-2" />
-                <div className="mt-3 flex items-center gap-1 text-sm text-muted-foreground"><Star className="size-4 fill-cue-compliance text-cue-compliance" />{p.satisfaction} {t("satisfaction")}</div>
-                <Button className="mt-5 rounded-xl" disabled={p.joined || full || p.status !== "recruiting"} onClick={() => void api.joinPilot(p.id)}>
-                  {p.joined ? t("joined") : full ? t("full") : t("join")}
-                </Button>
+      <PageHeader
+        title={t("pilotsTitle")}
+        sub={t("demoMetrics")}
+        action={
+          <Button onClick={() => setCreate(true)}>
+            <Plus className="size-4" />
+            {t("createPilot")}
+          </Button>
+        }
+      />
+      <div className="mb-6 flex flex-wrap gap-2">
+        {[t("draft"), t("staffOnly"), t("live"), t("ended")].map((s, i) => (
+          <span key={s} className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Badge>{s}</Badge>
+            {i < 3 && <ArrowRight className="size-3" />}
+          </span>
+        ))}
+      </div>
+      {!pilots ? (
+        <Loading />
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {pilots.map((p) => (
+            <article
+              key={p.id}
+              className="flex flex-col rounded-2xl border bg-card p-6 shadow-card"
+            >
+              <div className="flex items-center justify-between">
+                <FlaskConical className="size-7 text-accent" />
+                <Badge
+                  tone={p.stage === "Live" ? "green" : p.stage === "Ended" ? "neutral" : "amber"}
+                >
+                  {p.stage === "Live"
+                    ? t("live")
+                    : p.stage === "Draft"
+                      ? t("draft")
+                      : p.stage === "Staff only"
+                        ? t("staffOnly")
+                        : t("ended")}
+                </Badge>
               </div>
-            );
-          })}
+              <h2 className="mb-2 mt-5 text-lg font-semibold text-primary">{tr(p.name)}</h2>
+              <p className="mb-5 flex-1 text-sm text-muted-foreground">{tr(p.description)}</p>
+              <p className="mb-2 flex items-center gap-2 text-sm">
+                <Users className="size-4 text-muted-foreground" />
+                {p.enrolled} / {p.capacity} {t("enrolled")}
+              </p>
+              <Meter value={(p.enrolled / p.capacity) * 100} />
+              <div className="my-4 flex justify-between text-xs text-muted-foreground">
+                <span>
+                  {t("endDate")}: {p.endDate}
+                </span>
+                <span>★ {p.satisfaction || "—"}</span>
+              </div>
+              <Button variant="outline" onClick={() => setResults(p.id)}>
+                {t("result")}
+              </Button>
+              {p.stage !== "Live" && p.stage !== "Ended" && (
+                <Button className="mt-2" onClick={() => void api.launchPilot(p.id)}>
+                  {t("launch")} · {p.stage === "Draft" ? t("staffOnly") : t("invitedCohort")}
+                </Button>
+              )}
+            </article>
+          ))}
         </div>
       )}
+      <Sheet title={t("createPilot")} open={create} onClose={() => setCreate(false)}>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <Field label={t("featureName")}>
+            <Input required value={input.name} onChange={(e) => update("name", e.target.value)} />
+          </Field>
+          <Field label={t("linkedTheme")}>
+            <select
+              value={input.themeId}
+              onChange={(e) => update("themeId", e.target.value)}
+              className={selectClass}
+            >
+              {d?.themes
+                .filter((x) => x.customers >= 10 && x.rms >= 3)
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {tr(x.label)}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label={t("riskLevel")}>
+            <select
+              value={input.risk}
+              onChange={(e) => update("risk", e.target.value as PilotInput["risk"])}
+              className={selectClass}
+            >
+              <option value="Low">{t("low")}</option>
+              <option value="Medium">{t("medium")}</option>
+              <option value="High" disabled>
+                {t("highDisabled")}
+              </option>
+            </select>
+          </Field>
+          <Field label={t("stage")}>
+            <select
+              value={input.stage}
+              onChange={(e) => update("stage", e.target.value as PilotInput["stage"])}
+              className={selectClass}
+            >
+              <option value="Staff first">{t("staffFirst")}</option>
+              <option value="Invited cohort">{t("invitedCohort")}</option>
+            </select>
+          </Field>
+          <div className="border-y py-3">
+            <p className="mb-2 text-sm font-semibold">{t("cohortRules")}</p>
+            <p className="text-xs text-muted-foreground">{t("cohortText")}</p>
+            <Toggle
+              label={t("creditPilot")}
+              checked={input.credit}
+              onChange={(v) => {
+                setInput((x) => ({
+                  ...x,
+                  credit: v,
+                  excludeVulnerable: v ? true : x.excludeVulnerable,
+                }));
+                setCount(null);
+              }}
+            />
+            <Toggle
+              label={t("excludeVulnerable")}
+              checked={input.excludeVulnerable}
+              disabled={input.credit}
+              onChange={(v) => update("excludeVulnerable", v)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("maxParticipants")}>
+              <Input
+                required
+                type="number"
+                min="1"
+                value={input.capacity}
+                onChange={(e) => update("capacity", Number(e.target.value))}
+              />
+            </Field>
+            <Field label={t("endDate")}>
+              <Input
+                required
+                type="date"
+                min="2026-11-29"
+                value={input.endDate}
+                onChange={(e) => update("endDate", e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field label={t("keyFacts")}>
+            <Textarea
+              required
+              value={input.facts}
+              onChange={(e) => update("facts", e.target.value)}
+            />
+          </Field>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void api.previewCohort(input).then(setCount)}
+          >
+            {t("previewEligible")}
+          </Button>
+          {count !== null && (
+            <Badge tone="blue">
+              MOCK · {count} {t("eligibleCount")}
+            </Badge>
+          )}
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={pending || !input.name.trim() || !input.facts.trim()}
+          >
+            {t("saveDraft")}
+          </Button>
+        </form>
+      </Sheet>
+      <Sheet
+        title={selected ? tr(selected.name) + " · " + t("result") : t("result")}
+        open={!!selected}
+        onClose={() => setResults(null)}
+      >
+        {selected && (
+          <>
+            <Badge tone="amber">{t("demoMetrics")}</Badge>
+            <div className="grid grid-cols-2 gap-5">
+              {[
+                { label: t("optInRate"), value: "44%" },
+                { label: t("usage"), value: "76%" },
+                { label: "👍 / 👎", value: "32 / 6" },
+                { label: t("themeEffect"), value: "−34%" },
+              ].map((x) => (
+                <div key={x.label} className="border-l-2 border-accent pl-3">
+                  <p className="text-xs text-muted-foreground">{x.label}</p>
+                  <p className="mt-1 text-2xl font-semibold text-primary">{x.value}</p>
+                </div>
+              ))}
+            </div>
+            <h3 className="font-semibold">{t("topComments")}</h3>
+            <blockquote className="border-l-2 border-accent pl-3 text-sm">
+              {tr({
+                th: "เห็นภาพเงินที่ต้องออมในแต่ละเดือนชัดขึ้น",
+                en: "I can see what I need to save each month.",
+              })}
+            </blockquote>
+            {d?.feedback
+              .filter((x) => x.pilotId === selected.id)
+              .map((x, i) => (
+                <p key={i} className="text-sm">
+                  {x.positive ? "👍" : "👎"} {x.comment}
+                </p>
+              ))}
+            <p className="text-xs text-muted-foreground">{tr(selected.facts)}</p>
+          </>
+        )}
+      </Sheet>
     </div>
   );
 }

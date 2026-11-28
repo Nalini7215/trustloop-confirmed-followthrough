@@ -1,66 +1,331 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Ban, Check, Pencil, Send } from "lucide-react";
-import { api, DEMO_MEETING_ID, type SummaryItem, type SummaryStatus } from "@/lib/api";
-import { useI18n, type DictKey } from "@/lib/i18n";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Pencil, Check, Send, Ban, Clock } from "lucide-react";
+import { toast } from "sonner";
+import { api, DEMO_MEETING_ID, DEMO_CUSTOMER_ID, type SummaryItem } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loading, PageHeader, Panel, RmTabs } from "@/components/trustloop/ui";
+import { Badge, CheckRow } from "@/components/trustloop/controls";
+import { PageHeader, Loading, RmTabs } from "@/components/trustloop/ui";
 import { cn } from "@/lib/utils";
-
 export const Route = createFileRoute("/rm/summary")({
-  head: () => ({ meta: [{ title: "Meeting summary — TrustLoop" }, { name: "description", content: "RM reviews and approves the AI-drafted summary before the customer confirms it." }, { property: "og:title", content: "Meeting summary — TrustLoop" }, { property: "og:description", content: "RM reviews and approves the AI-drafted summary before the customer confirms it." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({
+    meta: [
+      { title: "Review Malee’s summary — TrustLoop" },
+      {
+        name: "description",
+        content:
+          "Review grounded summary sections and guardrail removals before delivering to Malee’s inbox.",
+      },
+      { property: "og:title", content: "Summary review — TrustLoop" },
+      {
+        property: "og:description",
+        content: "Human approval, source captions and customer-confirmed actions.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: SummaryPage,
 });
-
-const statusKey: Record<SummaryStatus, DictKey> = { draft: "stDraft", rm_approved: "stApproved", customer_confirmed: "stConfirmed", customer_disputed: "stDisputed" };
-
-function Item({ it, editable }: { it: SummaryItem; editable: boolean }) {
+function Line({
+  it,
+  editable,
+  onSource,
+}: {
+  it: SummaryItem;
+  editable: boolean;
+  onSource: (at: number) => void;
+}) {
   const { t, tr } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [val, setVal] = useState("");
-  if (it.blocked)
-    return (
-      <li className="rounded-xl border border-cue-scam/30 bg-cue-scam/5 p-3">
-        <div className="text-sm text-cue-scam line-through">{tr(it.text)}</div>
-        <div className="mt-1 flex items-center gap-1 text-xs font-medium text-cue-scam"><Ban className="size-3.5" />{it.blockReason ? tr(it.blockReason) : ""}</div>
-      </li>
-    );
+  const [value, setValue] = useState("");
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border p-3">
-      {editing ? (
-        <Input value={val} onChange={(e) => setVal(e.target.value)} autoFocus />
-      ) : <span className="min-w-0 text-sm">{tr(it.text)}</span>}
-      {editable && (editing ? (
-        <Button size="sm" onClick={() => { void api.updateSummaryItem(DEMO_MEETING_ID, it.id, val); setEditing(false); }}><Check className="size-4" />{t("save")}</Button>
-      ) : (
-        <Button size="sm" variant="ghost" onClick={() => { setVal(tr(it.text)); setEditing(true); }}><Pencil className="size-4" />{t("edit")}</Button>
-      ))}
+    <li className="border-b py-3" onMouseEnter={() => onSource(it.at ?? 0)}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <Input
+              aria-label={t("edit")}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          ) : (
+            <p className="text-sm">{tr(it.text)}</p>
+          )}
+          {it.owner && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {tr(it.owner)} · {it.deadline}
+            </p>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="mt-1 h-6 px-1 text-[10px] text-muted-foreground"
+            onClick={() => onSource(it.at ?? 0)}
+          >
+            <Clock className="size-3" />
+            00:{String(it.at ?? 0).padStart(2, "0")}
+          </Button>
+        </div>
+        {editable && (
+          <Button
+            variant="ghost"
+            size="icon"
+            title={editing ? t("save") : t("edit")}
+            disabled={editing && !value.trim()}
+            onClick={() => {
+              if (editing) {
+                void api.updateSummaryItem(DEMO_MEETING_ID, it.id, value);
+                setEditing(false);
+              } else {
+                setValue(tr(it.text));
+                setEditing(true);
+              }
+            }}
+          >
+            {editing ? <Check className="size-4" /> : <Pencil className="size-4" />}
+          </Button>
+        )}
+      </div>
     </li>
   );
 }
-
-function SummaryPage() {
+function EditableDetail({
+  text,
+  onSave,
+  editable,
+}: {
+  text: string;
+  onSave: (value: string) => Promise<void>;
+  editable: boolean;
+}) {
   const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  return (
+    <div className="flex items-start gap-2 py-2">
+      <div className="min-w-0 flex-1">
+        {editing ? (
+          <Input aria-label={t("edit")} value={value} onChange={(e) => setValue(e.target.value)} />
+        ) : (
+          <p className="text-sm">{text}</p>
+        )}
+      </div>
+      {editable && (
+        <Button
+          variant="ghost"
+          size="icon"
+          title={editing ? t("save") : t("edit")}
+          disabled={editing && !value.trim()}
+          onClick={() => {
+            if (editing) {
+              void onSave(value);
+              setEditing(false);
+            } else {
+              setValue(text);
+              setEditing(true);
+            }
+          }}
+        >
+          {editing ? <Check className="size-4" /> : <Pencil className="size-4" />}
+        </Button>
+      )}
+    </div>
+  );
+}
+function SummaryPage() {
+  const { t, tr } = useI18n();
   const s = useApi(["summary", DEMO_MEETING_ID], () => api.getSummary(DEMO_MEETING_ID)).data;
+  const d = useApi(["demo"], () => api.getDemoState()).data;
+  const call = useApi(["call", DEMO_MEETING_ID], () => api.getCallState(DEMO_MEETING_ID)).data;
+  const recs = useApi(["recs", DEMO_CUSTOMER_ID], () =>
+    api.getRecommendations(DEMO_CUSTOMER_ID),
+  ).data;
+  const [source, setSource] = useState(0);
+  const [pending, setPending] = useState(false);
   const draft = s?.status === "draft";
+  const approve = async () => {
+    setPending(true);
+    try {
+      await api.approveSummary(DEMO_MEETING_ID);
+      toast.success(t("delivered"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("invalidForm"));
+    } finally {
+      setPending(false);
+    }
+  };
   return (
     <div>
-      <PageHeader title={t("summaryTitle")} sub={t("blockedNote")}
-        action={draft ? <Button size="lg" className="rounded-xl bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => void api.approveSummary(DEMO_MEETING_ID)}><Send className="size-4" />{t("approve")}</Button> : null} />
+      <PageHeader
+        title={t("summaryReview")}
+        sub={t("meetingNok")}
+        action={
+          draft ? (
+            <Button
+              disabled={pending || d?.reviews.length !== 4}
+              className="bg-accent text-accent-foreground hover:bg-accent/90"
+              onClick={() => void approve()}
+            >
+              <Send className="size-4" />
+              {t("approve")}
+            </Button>
+          ) : (
+            <Button asChild variant="outline">
+              <Link to="/customer" search={{ view: "confirm" }}>
+                {t("navCustomer")}
+              </Link>
+            </Button>
+          )
+        }
+      />
       <RmTabs />
-      {!s ? <Loading /> : (
+      {!s || !d ? (
+        <Loading />
+      ) : (
         <>
-          <div className={cn("mb-6 inline-flex rounded-full px-3 py-1 text-sm font-medium",
-            s.status === "customer_confirmed" ? "bg-cue-opportunity/10 text-cue-opportunity" : s.status === "customer_disputed" ? "bg-cue-compliance/10 text-cue-compliance" : "bg-secondary text-primary")}>
-            {t(statusKey[s.status])}
+          <Badge tone={draft ? "amber" : "green"}>
+            {draft
+              ? t("stDraft")
+              : s.status === "rm_approved"
+                ? t("stApproved")
+                : s.status === "customer_confirmed"
+                  ? t("stConfirmed")
+                  : t("stDisputed")}
+          </Badge>
+          <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="space-y-7">
+              {[
+                { id: "discussed", label: t("discussed"), items: s.discussed },
+                { id: "actions", label: t("yourPlan"), items: s.actions },
+              ].map((g) => (
+                <section key={g.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-semibold text-primary">{g.label}</h2>
+                    {draft && (
+                      <CheckRow
+                        checked={d.reviews.includes(g.id)}
+                        onChange={(v) => void api.reviewSection(g.id, v)}
+                        label={t("reviewedSection")}
+                      />
+                    )}
+                  </div>
+                  <ul>
+                    {g.items
+                      .filter((x) => !x.blocked)
+                      .map((it) => (
+                        <Line key={it.id} it={it} editable={draft} onSource={setSource} />
+                      ))}
+                  </ul>
+                </section>
+              ))}
+              <section>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold">{t("signals")}</h2>
+                  {draft && (
+                    <CheckRow
+                      checked={d.reviews.includes("signals")}
+                      onChange={(v) => void api.reviewSection("signals", v)}
+                      label={t("reviewedSection")}
+                    />
+                  )}
+                </div>
+                {d.signals.map((x) => (
+                  <div key={x.id} className="border-b py-2">
+                    <EditableDetail
+                      text={tr(x.text)}
+                      editable={draft}
+                      onSave={(value) => api.editSignal(x.id, value)}
+                    />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-1 text-[10px] text-muted-foreground"
+                      onClick={() => setSource(x.at)}
+                    >
+                      <Clock className="size-3" />
+                      00:{x.at}
+                    </Button>
+                  </div>
+                ))}
+              </section>
+              <section>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold">{t("products")}</h2>
+                  {draft && (
+                    <CheckRow
+                      checked={d.reviews.includes("products")}
+                      onChange={(v) => void api.reviewSection("products", v)}
+                      label={t("reviewedSection")}
+                    />
+                  )}
+                </div>
+                {recs
+                  ?.filter((x) => d.consent.marketing || x.productId === "HARDSHIP")
+                  .map((x) => (
+                    <div key={x.id} className="border-b py-3 text-sm">
+                      <p className="font-medium">{tr(x.product)}</p>
+                      <EditableDetail
+                        text={tr(x.reason)}
+                        editable={draft}
+                        onSave={(value) => api.editRecommendation(x.id, value)}
+                      />
+                      <p className="mt-1 text-xs text-muted-foreground">{tr(x.rule)}</p>
+                    </div>
+                  ))}
+              </section>
+            </div>
+            <aside className="space-y-6">
+              <section className="border-l-2 border-cue-scam pl-4">
+                <h2 className="flex items-center gap-2 font-semibold text-cue-scam">
+                  <Ban className="size-4" />
+                  {t("removedGuardrails")}
+                </h2>
+                <p className="mt-2 text-xs text-muted-foreground">{t("blockedNote")}</p>
+                {s.discussed
+                  .concat(s.actions)
+                  .filter((x) => x.blocked)
+                  .map((x) => (
+                    <div key={x.id} className="mt-4 text-xs">
+                      <p className="text-cue-scam line-through">{tr(x.text)}</p>
+                      <p className="mt-1 text-muted-foreground">
+                        {x.blockReason ? tr(x.blockReason) : ""}
+                      </p>
+                    </div>
+                  ))}
+              </section>
+              <section className="border-l-2 border-cue-compliance bg-cue-compliance/10 p-4">
+                <h2 className="text-sm font-semibold text-cue-compliance">{t("mandatoryAdded")}</h2>
+                <p className="mt-2 text-xs">{t("insuranceCancel")}</p>
+                <p className="mt-2 text-xs">{t("insurancePay")}</p>
+              </section>
+              <section>
+                <h2 className="mb-3 font-semibold text-primary">{t("sourceTranscript")}</h2>
+                <div className="max-h-72 space-y-2 overflow-y-auto">
+                  {call?.captions.map((c) => (
+                    <p
+                      key={c.id}
+                      className={cn(
+                        "rounded-lg border p-2 text-xs",
+                        Math.abs(c.at - source) < 3
+                          ? "border-accent bg-accent-soft"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      <span className="font-mono">
+                        00:{String(c.at).padStart(2, "0")} · {c.speaker.toUpperCase()}
+                      </span>
+                      <br />
+                      {tr(c.text)}
+                    </p>
+                  ))}
+                </div>
+              </section>
+            </aside>
           </div>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Panel title={t("discussed")}><ul className="space-y-2">{s.discussed.map((it) => <Item key={it.id} it={it} editable={draft} />)}</ul></Panel>
-            <Panel title={t("actions")}><ul className="space-y-2">{s.actions.map((it) => <Item key={it.id} it={it} editable={draft} />)}</ul></Panel>
-          </div>
-          {s.customerNote && <Panel className="mt-6" title={t("customerNote")}><p className="text-sm">{s.customerNote}</p></Panel>}
         </>
       )}
     </div>

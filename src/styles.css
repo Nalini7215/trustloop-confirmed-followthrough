@@ -137,3 +137,31 @@
 @utility bg-hero {
   background-image: var(--gradient-hero);
 }
+
+* {
+  letter-spacing: 0;
+}
+.trust-meter {
+  appearance: none;
+  border: none;
+  background: var(--secondary);
+}
+.trust-meter::-webkit-progress-bar {
+  background: var(--secondary);
+}
+.trust-meter::-webkit-progress-value {
+  background: currentColor;
+  border-radius: 9px;
+}
+.trust-meter::-moz-progress-bar {
+  background: currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
