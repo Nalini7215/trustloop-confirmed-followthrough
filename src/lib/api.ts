@@ -4,6 +4,9 @@
  * otherwise              -> in-memory mock adapter with timed call events (MOCK)
  */
 import { seed, callScript, type Seed } from "./mock-data";
+import { toast } from "sonner";
+import { BackendHttpError, createRestApi, REVIEWED_SECTIONS } from "./live-api";
+import { BACKEND_URL_KEY, normalizeBackendUrl, readBackendUrl } from "./backend-config";
 import type {
   AttackResult,
   CheckItem,
@@ -11,6 +14,7 @@ import type {
   DemoState,
   GuardEvent,
   PilotInput,
+  PilotResults,
   Product,
   Theme,
 } from "./demo-types";
@@ -82,7 +86,8 @@ export type CallEvent =
   | { type: "ask.done" | "disclosure.done"; id: string; t: number }
   | { type: "cost.update"; cost: number; tokens: number; asrSeconds: number }
   | { type: "guardrail.event"; event: GuardEvent }
-  | { type: "call.ended" };
+  | { type: "call.ended" }
+  | { type: "ai.paused" };
 export interface SummaryItem {
   id: string;
   text: L;
@@ -96,6 +101,7 @@ export type SummaryStatus = "draft" | "rm_approved" | "customer_confirmed" | "cu
 export interface Summary {
   meetingId: string;
   status: SummaryStatus;
+  driver?: SummaryItem[];
   discussed: SummaryItem[];
   actions: SummaryItem[];
   customerNote?: string;
@@ -176,7 +182,12 @@ export interface TrustLoopApi {
   reset(): Promise<void>;
   listCustomers(): Promise<Customer[]>;
   getCatalogue(): Promise<Product[]>;
-  getDemoState(): Promise<DemoState>;
+  getDemoState(area?: "security" | "insights"): Promise<DemoState>;
+  startMicrophone(customerDeviceId?: string): Promise<void>;
+  stopMicrophone(): Promise<void>;
+  uploadCall(file: File): Promise<void>;
+  getTheme(id: string): Promise<Theme>;
+  getPilotResults(id: string): Promise<PilotResults>;
   setConsent(consent: Consent): Promise<void>;
   connectCall(): Promise<void>;
   replayCall(): Promise<void>;
@@ -321,6 +332,11 @@ function createMockApi(): TrustLoopApi {
 
   return {
     mode: "MOCK",
+    startMicrophone: async () => { await api.replayCall(); },
+    stopMicrophone: async () => {},
+    uploadCall: async () => { await api.replayCall(); },
+    getTheme: async id => { const theme = s.demo.themes.find(t => t.id === id); if (!theme) throw new Error("Theme not found"); return delay(theme); },
+    getPilotResults: async () => delay({ optInRate: 44, usage: 76, positive: 32, negative: 6, themeChange: -34, comments: [{ th: "เห็นภาพเงินที่ต้องออมในแต่ละเดือนชัดขึ้น", en: "I can see what I need to save each month." }] }),
     getCustomer: async (id) => {
       const c = s.customers.find((x) => x.id === id);
       if (!c) throw new Error("Customer not found");
@@ -377,8 +393,8 @@ function createMockApi(): TrustLoopApi {
       return delay(s.summary);
     },
     approveSummary: async () => {
-      if (!["discussed", "actions", "signals", "products"].every((x) => s.demo.reviews.includes(x)))
-        throw new Error("Review all four sections before approval");
+      if (!REVIEWED_SECTIONS.every((x) => s.demo.reviews.includes(x)))
+        throw new Error("Review all five sections before approval");
       audit("RM", "ส่งสรุปเข้าแอปมาลี", "Delivered to Malee’s in-app inbox · logged");
       s.summary.status = "rm_approved";
       emit();
@@ -455,7 +471,7 @@ function createMockApi(): TrustLoopApi {
       if (step >= 3) s.demo.consent = { recording: true, ai: true, marketing: true };
       if (step >= 4) fastForwardCall();
       if (step >= 6) {
-        s.demo.reviews = ["discussed", "actions", "signals", "products"];
+        s.demo.reviews = [...REVIEWED_SECTIONS];
         s.summary.status = "rm_approved";
       }
       if (step >= 7) {
@@ -741,91 +757,75 @@ function createMockApi(): TrustLoopApi {
   };
 }
 
-/* ---------------- REST + WebSocket adapter ---------------- */
-function createRestApi(base: string): TrustLoopApi {
-  const root = base.replace(/\/$/, "");
-  async function req<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(`${root}${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-    });
-    if (!res.ok) throw new Error(`Request failed (${res.status})`);
-    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
-  }
-  const post = async <T>(path: string, body?: unknown) => {
-    const r = await req<T>(path, { method: "POST", body: JSON.stringify(body ?? {}) });
-    emit();
-    return r;
-  };
-  return {
-    mode: "LIVE",
-    getCustomer: (id) => req(`/customers/${id}`),
-    listMeetings: () => req(`/meetings`),
-    getMeeting: (id) => req(`/meetings/${id}`),
-    requestMeeting: (input) => post(`/meetings`, input),
-    getBrief: (id) => req(`/meetings/${id}/brief`),
-    getCallState: (id) => req(`/meetings/${id}/call`),
-    startCall: (id) => post(`/meetings/${id}/call/start`),
-    endCall: (id) => post(`/meetings/${id}/call/end`),
-    subscribeCall: (id, cb) => {
-      const ws = new WebSocket(`${root.replace(/^http/, "ws")}/ws/calls/${id}`);
-      ws.onmessage = (m) => {
-        try {
-          cb(JSON.parse(String(m.data)) as CallEvent);
-        } catch {
-          /* ignore malformed frames */
-        }
-      };
-      return () => ws.close();
-    },
-    getSummary: (id) => req(`/meetings/${id}/summary`),
-    updateSummaryItem: (id, itemId, text) =>
-      req<Summary>(`/meetings/${id}/summary/items/${itemId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ text }),
-      }).then((r) => (emit(), r)),
-    approveSummary: (id) => post(`/meetings/${id}/summary/approve`),
-    confirmSummary: (id, confirmed, note) =>
-      post(`/meetings/${id}/summary/confirm`, { confirmed, note }),
-    getRecommendations: (cid) => req(`/customers/${cid}/recommendations`),
-    setRecommendation: (id, status) => post(`/recommendations/${id}`, { status }),
-    getTasks: () => req(`/tasks`),
-    toggleTask: (id) => post(`/tasks/${id}/toggle`),
-    getInsights: () => req(`/insights`),
-    listPilots: () => req(`/pilots`),
-    joinPilot: (id) => post(`/pilots/${id}/join`),
-    getSecurity: () => req(`/security`),
-    demoGoto: (step) => post(`/demo/step/${step}`),
-    reset: () => post(`/demo/reset`),
-    listCustomers: () => req(`/customers`),
-    getCatalogue: () => req(`/catalogue`),
-    getDemoState: () => req(`/demo/state`),
-    setConsent: (consent) => post(`/consent`, consent),
-    connectCall: () => post(`/meetings/${DEMO_MEETING_ID}/connect`),
-    replayCall: () => post(`/meetings/${DEMO_MEETING_ID}/replay`),
-    dismissCue: (id, reason) => post(`/cues/${id}/dismiss`, { reason }),
-    toggleCheck: (kind, id) => post(`/checklists/${kind}/${id}/toggle`),
-    reviewSection: (id, reviewed) => post(`/meetings/${DEMO_MEETING_ID}/review`, { id, reviewed }),
-    correctSignal: (id, value) => post(`/signals/${id}/confirm`, { value }),
-    editSignal: (id, text) => post(`/signals/${id}/edit`, { text }),
-    editRecommendation: (id, text) => post(`/recommendations/${id}/edit`, { text }),
-    respondProduct: (id, response, date) => post(`/products/${id}/respond`, { response, date }),
-    declinePilot: () => post(`/pilots/invitation/decline`),
-    leavePilot: (id) => post(`/pilots/${id}/leave`),
-    pilotFeedback: (id, positive, comment) => post(`/pilots/${id}/feedback`, { positive, comment }),
-    createPilot: (input) => post(`/pilots`, input),
-    launchPilot: (id) => post(`/pilots/${id}/launch`),
-    previewCohort: (input) => post(`/pilots/preview`, input),
-    runBatch: () => post(`/insights/batch`),
-    routeTheme: (id, target) => post(`/insights/${id}/route`, { target }),
-    advanceTheme: (id) => post(`/insights/${id}/advance`),
-    setAi: (on) => post(`/security/ai`, { on }),
-    requestResume: (id) => post(`/security/products/${id}/resume-request`),
-    runAttacks: () => post(`/security/attack-tests`),
-    reportProblem: (note) => post(`/meetings/${DEMO_MEETING_ID}/report`, { note }),
-    onChange,
-  };
-}
+/* ---------------- runtime adapter selection ---------------- */
+const environmentUrl = (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "";
+const mock = createMockApi();
+let active: TrustLoopApi = mock;
+let liveConnection: ReturnType<typeof createRestApi> | undefined;
+let ready: Promise<void> | undefined;
+let configuredUrl = "";
+let revision = 0;
+let attempt = 0;
+let initialized = false;
+const callSubscriptions = new Set<{ id: string; cb: (e: CallEvent) => void; stop: () => void }>();
+export const getBackendConnection = () => ({ url: configuredUrl, mode: active.mode, revision });
+export const getBackendRevision = () => revision;
 
-const baseUrl = import.meta.env["VITE_API_BASE_URL"] as string | undefined;
-export const api: TrustLoopApi = baseUrl ? createRestApi(baseUrl) : createMockApi();
+async function configure(url: string): Promise<void> {
+  const current = ++attempt;
+  configuredUrl = url;
+  const next = url ? createRestApi(url, emit) : undefined;
+  try {
+    if (next) await next.probe();
+  } catch (error) {
+    if (current !== attempt) return;
+    // Only transport/startup failures fall back. HTTP errors remain visible in LIVE mode.
+    if (error instanceof BackendHttpError) {
+      liveConnection?.dispose(); liveConnection = next; active = next?.api ?? mock;
+    } else {
+      next?.dispose();
+      liveConnection?.dispose(); liveConnection = undefined; active = mock;
+      toast.warning("Backend unreachable · using MOCK mode");
+    }
+    revision++; rebind(); emit();
+    return;
+  }
+  if (current !== attempt) { next?.dispose(); return; }
+  liveConnection?.dispose(); liveConnection = next; active = next?.api ?? mock;
+  revision++; rebind(); emit();
+}
+function rebind() {
+  for (const sub of callSubscriptions) { sub.stop(); sub.stop = active.subscribeCall(sub.id, sub.cb); }
+}
+export function initializeBackend(): Promise<void> {
+  if (!initialized) {
+    initialized = true;
+    ready = configure(readBackendUrl(environmentUrl));
+  }
+  return ready ?? Promise.resolve();
+}
+export async function setBackendUrl(value: string): Promise<void> {
+  const url = normalizeBackendUrl(value);
+  localStorage.setItem(BACKEND_URL_KEY, url);
+  initialized = true;
+  ready = configure(url);
+  await ready;
+}
+// Keep one stable API object so every screen follows runtime changes.
+export const api: TrustLoopApi = new Proxy(mock, {
+  get(_target, key) {
+    if (key === "mode") return active.mode;
+    if (key === "onChange") return onChange;
+    if (key === "subscribeCall") return (id: string, cb: (e: CallEvent) => void) => {
+      const sub = { id, cb, stop: active.subscribeCall(id, cb) };
+      callSubscriptions.add(sub);
+      return () => { sub.stop(); callSubscriptions.delete(sub); };
+    };
+    return async (...args: unknown[]) => {
+      // Calls originate from client query functions/events; SSR never touches storage.
+      if (typeof window !== "undefined") await initializeBackend();
+      const method = Reflect.get(active, key) as (...input: unknown[]) => unknown;
+      return method(...args);
+    };
+  },
+});

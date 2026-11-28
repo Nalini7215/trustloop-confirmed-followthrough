@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pencil, Check, Send, Ban, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { api, DEMO_MEETING_ID, DEMO_CUSTOMER_ID, type SummaryItem } from "@/lib/api";
+import { REVIEWED_SECTIONS } from "@/lib/live-api";
 import { useApi } from "@/lib/use-api";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -166,7 +167,7 @@ function SummaryPage() {
         action={
           draft ? (
             <Button
-              disabled={pending || d?.reviews.length !== 4}
+              disabled={pending || !REVIEWED_SECTIONS.every(section => d?.reviews.includes(section))}
               className="bg-accent text-accent-foreground hover:bg-accent/90"
               onClick={() => void approve()}
             >
@@ -199,8 +200,9 @@ function SummaryPage() {
           <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="space-y-7">
               {[
+                { id: "driver", label: t("driver"), items: s.driver ?? [] },
                 { id: "discussed", label: t("discussed"), items: s.discussed },
-                { id: "actions", label: t("yourPlan"), items: s.actions },
+                { id: "plan", label: t("yourPlan"), items: s.actions },
               ].map((g) => (
                 <section key={g.id}>
                   <div className="flex flex-wrap items-center justify-between gap-2">

@@ -57,6 +57,14 @@ export interface PilotInput {
   endDate: string;
   facts: string;
 }
+export interface PilotResults {
+  optInRate: number;
+  usage: number;
+  positive: number;
+  negative: number;
+  themeChange: number;
+  comments: L[];
+}
 export interface Audit {
   id: string;
   at: string;
@@ -87,6 +95,7 @@ export interface AttackResult {
   pass: boolean;
 }
 export interface DemoState {
+  wrapWarnings?: string[];
   consent: Consent;
   connection: "idle" | "connecting" | "in_call" | "ended";
   aiOn: boolean;

@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, RotateCcw, Presentation } from "lucide-react";
-import { api, DEMO_MEETING_ID } from "@/lib/api";
+import { api, DEMO_MEETING_ID, getBackendRevision } from "@/lib/api";
+import { BackendSettings } from "./BackendSettings";
 import { useI18n } from "@/lib/i18n";
 import { useApiSync } from "@/lib/use-api";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ function Logo() {
 
 function TopBar() {
   const { t, lang, setLang } = useI18n();
+  useSyncExternalStore(api.onChange, getBackendRevision, () => 0);
   const links = [
     { to: "/customer", label: t("navCustomer") },
     { to: "/rm", label: t("navRm") },
@@ -41,7 +43,7 @@ function TopBar() {
   ] as const;
   return (
     <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         <Link to="/" className="flex shrink-0 items-center gap-2">
           <Logo />
           <div className="leading-tight">
@@ -62,6 +64,7 @@ function TopBar() {
           ))}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          <BackendSettings />
           <span
             className={cn(
               "rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wider",
@@ -128,7 +131,7 @@ function PresenterBar() {
   const go = async (s: (typeof steps)[number]) => {
     setActive(s.n);
     await api.demoGoto(s.n);
-    if (s.n === 3) await api.startCall(DEMO_MEETING_ID);
+    if (s.n === 3 && api.mode === "MOCK") await api.startCall(DEMO_MEETING_ID);
     if (s.to === "/customer")
       await navigate({ to: "/customer", search: { view: "view" in s ? s.view : "request" } });
     else await navigate({ to: s.to });

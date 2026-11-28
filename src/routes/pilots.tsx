@@ -34,9 +34,10 @@ export const Route = createFileRoute("/pilots")({
 function Pilots() {
   const { t, tr } = useI18n();
   const pilots = useApi(["pilots"], () => api.listPilots()).data;
-  const d = useApi(["demo"], () => api.getDemoState()).data;
+  const d = useApi(["demo"], () => api.getDemoState("insights")).data;
   const [create, setCreate] = useState(false);
   const [results, setResults] = useState<string | null>(null);
+  const resultData = useApi(["pilot-results", results], () => results ? api.getPilotResults(results) : Promise.resolve(undefined)).data;
   const [input, setInput] = useState<PilotInput>({
     name: "",
     themeId: "th2",
@@ -71,7 +72,7 @@ function Pilots() {
     <div>
       <PageHeader
         title={t("pilotsTitle")}
-        sub={t("demoMetrics")}
+        sub={api.mode === "MOCK" ? t("demoMetrics") : t("pilotsSub")}
         action={
           <Button onClick={() => setCreate(true)}>
             <Plus className="size-4" />
@@ -242,7 +243,7 @@ function Pilots() {
           </Button>
           {count !== null && (
             <Badge tone="blue">
-              MOCK · {count} {t("eligibleCount")}
+              {api.mode} · {count} {t("eligibleCount")}
             </Badge>
           )}
           <Button
@@ -261,13 +262,13 @@ function Pilots() {
       >
         {selected && (
           <>
-            <Badge tone="amber">{t("demoMetrics")}</Badge>
+            <Badge tone="amber">{api.mode === "MOCK" ? t("demoMetrics") : t("result")}</Badge>
             <div className="grid grid-cols-2 gap-5">
               {[
-                { label: t("optInRate"), value: "44%" },
-                { label: t("usage"), value: "76%" },
-                { label: "👍 / 👎", value: "32 / 6" },
-                { label: t("themeEffect"), value: "−34%" },
+                { label: t("optInRate"), value: resultData ? `${resultData.optInRate}%` : "—" },
+                { label: t("usage"), value: resultData ? `${resultData.usage}%` : "—" },
+                { label: "👍 / 👎", value: resultData ? `${resultData.positive} / ${resultData.negative}` : "—" },
+                { label: t("themeEffect"), value: resultData ? `${resultData.themeChange}%` : "—" },
               ].map((x) => (
                 <div key={x.label} className="border-l-2 border-accent pl-3">
                   <p className="text-xs text-muted-foreground">{x.label}</p>
@@ -276,12 +277,7 @@ function Pilots() {
               ))}
             </div>
             <h3 className="font-semibold">{t("topComments")}</h3>
-            <blockquote className="border-l-2 border-accent pl-3 text-sm">
-              {tr({
-                th: "เห็นภาพเงินที่ต้องออมในแต่ละเดือนชัดขึ้น",
-                en: "I can see what I need to save each month.",
-              })}
-            </blockquote>
+            {resultData?.comments.map((comment, index) => <blockquote key={index} className="border-l-2 border-accent pl-3 text-sm">{tr(comment)}</blockquote>)}
             {d?.feedback
               .filter((x) => x.pilotId === selected.id)
               .map((x, i) => (

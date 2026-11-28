@@ -31,6 +31,7 @@ const kinds: CueKind[] = ["opportunity", "scam", "compliance", "tone", "confusio
 function Wrapup() {
   const { t, tr } = useI18n();
   const d = useApi(["call", DEMO_MEETING_ID], () => api.getCallState(DEMO_MEETING_ID)).data;
+  const state = useApi(["demo"], () => api.getDemoState()).data;
   return (
     <div>
       <PageHeader
@@ -43,6 +44,10 @@ function Wrapup() {
         }
       />
       <RmTabs />
+      {!!state?.wrapWarnings?.length && <section className="mb-6 border-l-2 border-cue-compliance pl-4">
+        <h2 className="font-semibold text-cue-compliance">{t("wrapWarnings")}</h2>
+        <ul className="mt-2 space-y-1 text-sm">{state.wrapWarnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
+      </section>}
       {!d ? (
         <Loading />
       ) : (

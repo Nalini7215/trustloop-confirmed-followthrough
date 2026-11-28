@@ -30,7 +30,7 @@ export const Route = createFileRoute("/security")({
 });
 function Security() {
   const { t, tr } = useI18n();
-  const d = useApi(["demo"], () => api.getDemoState()).data;
+  const d = useApi(["demo"], () => api.getDemoState("security")).data;
   const catalogue = useApi(["catalogue"], () => api.getCatalogue()).data;
   const [testing, setTesting] = useState(false);
   if (!d) return <Loading />;
@@ -42,7 +42,7 @@ function Security() {
         action={
           <Badge tone="green">
             <ShieldCheck className="size-3" />
-            MOCK
+            {api.mode}
           </Badge>
         }
       />
@@ -56,7 +56,7 @@ function Security() {
             {!d.aiOn && <p className="text-sm text-cue-compliance">{t("aiPaused")}</p>}
           </div>
         </div>
-        <Toggle label={t("aiAssistance")} checked={d.aiOn} onChange={(v) => void api.setAi(v)} />
+        <Toggle label={t("aiAssistance")} checked={d.aiOn} onChange={(v) => void api.setAi(v).catch(() => {})} />
       </section>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-8">
@@ -142,7 +142,7 @@ function Security() {
                 {t("runAttacks")}
               </Button>
             </div>
-            <p className="mb-4 text-xs text-muted-foreground">{t("mockTests")}</p>
+            {api.mode === "MOCK" && <p className="mb-4 text-xs text-muted-foreground">{t("mockTests")}</p>}
             {d.attacks.length > 0 && (
               <table className="w-full text-left text-xs">
                 <thead className="border-y text-muted-foreground">
@@ -173,22 +173,22 @@ function Security() {
         <aside className="space-y-7">
           <section className="border-l-2 border-accent pl-4">
             <h2 className="font-semibold">{t("costPanel")}</h2>
-            <Badge tone="amber">{t("demoMetrics")}</Badge>
+            {api.mode === "MOCK" && <Badge tone="amber">{t("demoMetrics")}</Badge>}
             <dl className="mt-4 space-y-4 text-xs">
               <div>
                 <dt className="text-muted-foreground">{t("perCall")}</dt>
-                <dd className="mt-1 text-3xl font-semibold text-accent">$0.012</dd>
+                <dd className="mt-1 text-3xl font-semibold text-accent">${(api.mode === "MOCK" ? 0.012 : d.cost).toFixed(3)}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">{t("per1000")}</dt>
-                <dd className="mt-1 text-2xl font-semibold">$12.00</dd>
+                <dd className="mt-1 text-2xl font-semibold">${((api.mode === "MOCK" ? 0.012 : d.cost) * 1000).toFixed(2)}</dd>
               </div>
-              <div>
+              {api.mode === "MOCK" && <div>
                 <dt className="text-muted-foreground">{t("minutesSaved")}</dt>
                 <dd className="mt-1 text-2xl font-semibold">6.4</dd>
-              </div>
+              </div>}
             </dl>
-            <div className="h-44">
+            {api.mode === "MOCK" && <><div className="h-44">
               <ResponsiveContainer>
                 <PieChart>
                   <Pie
@@ -214,6 +214,7 @@ function Security() {
             <Meter value={30} />
             <p className="mb-2 mt-3 text-xs">Chatbot · $0.040</p>
             <Meter value={100} tone="primary" />
+            </>}
           </section>
           <section className="border-t pt-5">
             <h2 className="mb-4 flex items-center gap-2 font-semibold">

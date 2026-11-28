@@ -45,6 +45,11 @@ function Live() {
   const [recording, setRecording] = useState(false);
   const [assist, setAssist] = useState(true);
   const [marketing, setMarketing] = useState(false);
+  const [micActive, setMicActive] = useState(false);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [customerDevice, setCustomerDevice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pendingAction = useRef<"mic" | "replay" | File>("mic");
   const scroller = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
   useEffect(
@@ -58,12 +63,29 @@ function Live() {
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [call?.captions.length, call?.partial]);
-  const start = () => {
+  useEffect(() => () => { void api.stopMicrophone(); }, []);
+  useEffect(() => {
+    if (api.mode === "LIVE" && navigator.mediaDevices?.enumerateDevices)
+      void navigator.mediaDevices.enumerateDevices().then(list => setDevices(list.filter(device => device.kind === "audioinput"))).catch(() => {});
+  }, [call?.meeting.id]);
+  useEffect(() => { if (call?.meeting.status === "ended") setMicActive(false); }, [call?.meeting.status]);
+  const execute = async (action: "mic" | "replay" | File) => {
+    setBusy(true);
+    try {
+      if (api.mode === "MOCK") toast.info(t("mockMic"));
+      if (action === "mic") {
+        await api.startMicrophone(customerDevice || undefined);
+        setMicActive(api.mode === "LIVE");
+        if (api.mode === "LIVE") setDevices((await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === "audioinput"));
+      } else if (action === "replay") { await api.replayCall(); setMicActive(false); }
+      else { await api.uploadCall(action); setMicActive(false); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : t("invalidForm")); }
+    finally { setBusy(false); }
+  };
+  const start = (action: "mic" | "replay" | File = "mic") => {
+    pendingAction.current = action;
     if (!d?.consent.recording) setConsent(true);
-    else {
-      toast.info(t("mockMic"));
-      void api.replayCall();
-    }
+    else void execute(action);
   };
   const end = async () => {
     await api.endCall(DEMO_MEETING_ID);
@@ -82,7 +104,7 @@ function Live() {
           ) : (
             <Badge tone="green">
               <Activity className="size-3" />
-              MOCK · 184 ms
+              {api.mode}
             </Badge>
           )
         }
@@ -97,11 +119,14 @@ function Live() {
           </aside>
           <section className="min-w-0">
             <div className="mb-3 flex flex-wrap gap-2">
-              <Button size="sm" onClick={start}>
+              <Button size="sm" disabled={busy} onClick={() => {
+                if (micActive) void api.stopMicrophone().then(() => setMicActive(false));
+                else start("mic");
+              }}>
                 <Mic className="size-4" />
-                {t("startMic")}
+                {micActive ? t("stopMic") : t("startMic")}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => file.current?.click()}>
+              <Button size="sm" disabled={busy} variant="outline" onClick={() => file.current?.click()}>
                 <Upload className="size-4" />
                 {t("uploadMp3")}
               </Button>
@@ -111,14 +136,14 @@ function Live() {
                 className="hidden"
                 ref={file}
                 onChange={(e) => {
-                  if (e.target.files?.length) {
-                    toast.info(t("mockMic"));
-                    start();
+                  const uploaded = e.target.files?.[0];
+                  if (uploaded) {
+                    start(uploaded);
                     e.target.value = "";
                   }
                 }}
               />
-              <Button size="sm" variant="outline" onClick={start}>
+              <Button size="sm" disabled={busy} variant="outline" onClick={() => start("replay")}>
                 <RotateCcw className="size-4" />
                 {t("replayDemo")}
               </Button>
@@ -132,6 +157,16 @@ function Live() {
                 {t("endCall")}
               </Button>
             </div>
+            {api.mode === "LIVE" && (
+              <label className="mb-3 block space-y-1 text-xs text-muted-foreground">
+                {t("customerMic")}
+                <select className={selectClass} aria-label={t("customerMic")} value={customerDevice}
+                  disabled={micActive || busy} onChange={e => setCustomerDevice(e.target.value)}>
+                  <option value="">{t("noCustomerMic")}</option>
+                  {devices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Microphone ${index + 1}`}</option>)}
+                </select>
+              </label>
+            )}
             <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_120px]">
               <Toggle label={t("translation")} checked={translation} onChange={setTranslation} />
               <select
@@ -292,6 +327,7 @@ function Live() {
                     </span>
                   }
                   checked={x.done}
+                  disabled={api.mode === "LIVE"}
                   onChange={() => void api.toggleCheck("disclosures", x.id)}
                 />
               ))}
@@ -301,6 +337,7 @@ function Live() {
       )}
       <Sheet title={t("wrapWarnings")} open={wrap} onClose={() => setWrap(false)}>
         <ul className="space-y-2 text-sm text-cue-compliance">
+          {d?.wrapWarnings?.map((warning, index) => <li key={index}>{warning}</li>)}
           {d?.asks
             .filter((x) => !x.done)
             .map((x) => (
@@ -331,10 +368,13 @@ function Live() {
         <Toggle label={t("marketing")} checked={marketing} onChange={setMarketing} />
         <p className="text-xs text-muted-foreground">{t("marketingNotice")}</p>
         <Button
-          disabled={!recording}
+          disabled={!recording || busy}
           onClick={() => {
-            void api.setConsent({ recording, ai: assist, marketing }).then(() => api.replayCall());
-            setConsent(false);
+            setBusy(true);
+            void api.setConsent({ recording, ai: assist, marketing }).then(async () => {
+              setConsent(false);
+              await execute(pendingAction.current);
+            }).catch(e => toast.error(e instanceof Error ? e.message : t("invalidForm"))).finally(() => setBusy(false));
           }}
         >
           {t("connect")}

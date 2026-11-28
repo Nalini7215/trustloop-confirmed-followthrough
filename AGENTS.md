@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## TrustLoop rules
-- All screens read/write data only through `src/lib/api.ts` (`api`): REST+WebSocket when `VITE_API_BASE_URL` is set, otherwise the in-memory mock (seed in `src/lib/mock-data.ts`). Why: one contract for mock and live demo.
+- All screens read/write data only through `src/lib/api.ts` (`api`): REST+WebSocket when a runtime URL (localStorage override) or `VITE_API_BASE_URL` is set, otherwise the in-memory mock (seed in `src/lib/mock-data.ts`). Why: one contract for mock and live demo.
 - Queries run client-side via `useApi` and refresh on `api.onChange`; mock state lives in browser memory, so no SSR loaders for app data.
 - UI labels come from the `src/lib/i18n.tsx` dictionary (TH/EN); content data carries `{ th, en }` pairs. Why: every view has a language toggle.
 - Presenter steps call `api.demoGoto(step)` to force the right state before navigating. Why: the pitch must jump to any step.
@@ -38,3 +38,6 @@ use the editor.
 
 - Expanded demo entities and event contracts are typed in `src/lib/demo-types.ts`; keep operational state inside the API adapter so all five views share one browser-memory simulation.
 - The root content view renders the daily RM workspace, not a marketing page, so the demo opens on actionable customer priorities.
+
+- Keep external backend transport in `src/lib/live-api.ts`, selected by the stable API facade after hydration; runtime changes dispose sockets/audio and isolate query caches. Why: runtime URLs must never mix live and mock data or leak browser APIs into SSR.
+- Normalize wire events via `live-events.ts` and stream PCM via the streaming encoder and AudioWorklet capture module. Why: cueType/guardType differ from event names and audio must preserve sample timing across blocks.

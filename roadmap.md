@@ -7,4 +7,12 @@
 - [x] Security: kill switch, product monitors, attack suite, audit and costs.
 - [x] Verify demo flow, rules, mobile layout and commit.
 
-Mock-only scope: microphone/MP3 actions replay the sample script; batch, attack results and costs are simulated. No live speech, AI or production service is connected.
+## Backend connection
+- [x] Implement supplied REST contract, shared live events, startup fallback, and error toasts.
+- [x] Add runtime URL settings saved locally and clear stale data when switching.
+- [x] Stream AudioWorklet PCM, optional customer device, upload MP3, and replay.
+- [x] Verify cueType/guardType mapping and five reviewed sections on approval.
+- [x] Test mock regressions, live contract fixtures, browser settings and call flow; commit.
+- [ ] Verify against the real backend — waiting for a reachable URL and response schemas from its owner.
+
+External backend must supply the listed endpoints and allow browser REST/WebSocket access. Mock mode remains a simulation.

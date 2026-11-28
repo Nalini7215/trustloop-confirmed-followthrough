@@ -52,17 +52,18 @@ function Spark({ values }: { values: number[] }) {
 function Insights() {
   const { t, tr } = useI18n();
   const stats = useApi(["insights"], () => api.getInsights()).data;
-  const d = useApi(["demo"], () => api.getDemoState()).data;
+  const d = useApi(["demo"], () => api.getDemoState("insights")).data;
   const [selected, setSelected] = useState<string | null>(null);
+  const detail = useApi(["theme", selected], () => selected ? api.getTheme(selected) : Promise.resolve(undefined)).data;
   const products = useApi(["catalogue"], () => api.getCatalogue()).data;
-  const theme = d?.themes.find((x) => x.id === selected);
+  const theme = detail ?? d?.themes.find((x) => x.id === selected);
   if (!stats || !d) return <Loading />;
   const stages: DictKey[] = ["batch0", "batch1", "batch2", "batch3", "batch4", "batch5", "batch6"];
   return (
     <div>
       <PageHeader
         title={t("radar")}
-        sub={t("demoMetrics")}
+        sub={api.mode === "MOCK" ? t("demoMetrics") : t("insightsTitle")}
         action={
           <Button disabled={d.batchRunning} onClick={() => void api.runBatch()}>
             <Play className="size-4" />
@@ -193,7 +194,7 @@ function Insights() {
             </div>
           </section>
         </section>
-        <aside className="space-y-7">
+        {api.mode === "MOCK" && <aside className="space-y-7">
           <section className="border-l-2 border-cue-tone pl-4">
             <h2 className="mb-4 font-semibold">{t("treatmentControl")}</h2>
             <p className="mb-2 text-xs">
@@ -231,7 +232,7 @@ function Insights() {
               </div>
             ))}
           </section>
-        </aside>
+        </aside>}
       </div>
       <Sheet
         title={theme ? tr(theme.label) : t("themes")}
@@ -276,7 +277,7 @@ function Insights() {
             <Button variant="outline" onClick={() => void api.routeTheme(theme.id, "rm")}>
               {t("routeRm")}
             </Button>
-            {theme.status === "Routed" || theme.status === "Fixed" ? (
+            {api.mode === "MOCK" && (theme.status === "Routed" || theme.status === "Fixed") ? (
               <Button variant="secondary" onClick={() => void api.advanceTheme(theme.id)}>
                 {t("advanceStatus")}
               </Button>

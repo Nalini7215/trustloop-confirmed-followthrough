@@ -31,9 +31,9 @@ describe("uploaded TrustLoop rules", () => {
     await expect(api.connectCall()).rejects.toThrow("Recording consent");
     expect((await api.getDemoState()).consent.marketing).toBe(false);
   });
-  it("requires review of all four sections before sending", async () => {
-    await expect(api.approveSummary(DEMO_MEETING_ID)).rejects.toThrow("Review all four");
-    for (const section of ["discussed", "actions", "signals", "products"])
+  it("requires review of all five sections before sending", async () => {
+    await expect(api.approveSummary(DEMO_MEETING_ID)).rejects.toThrow("Review all five");
+    for (const section of ["driver", "discussed", "plan", "signals", "products"])
       await api.reviewSection(section, true);
     expect((await api.approveSummary(DEMO_MEETING_ID)).status).toBe("rm_approved");
   });

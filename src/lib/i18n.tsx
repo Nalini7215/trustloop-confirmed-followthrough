@@ -2,6 +2,15 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { L, Lang } from "./api";
 
 const dict = {
+  backendSettings: { en: "Backend settings", th: "ตั้งค่าระบบ" },
+  backendUrl: { en: "Backend URL", th: "URL ระบบ" },
+  applyConnection: { en: "Save & connect", th: "บันทึกและเชื่อมต่อ" },
+  useMock: { en: "Use mock", th: "ใช้ระบบจำลอง" },
+  connectionSaved: { en: "Connection settings saved", th: "บันทึกการเชื่อมต่อแล้ว" },
+  customerMic: { en: "Customer microphone (optional)", th: "ไมค์ลูกค้า (ไม่บังคับ)" },
+  noCustomerMic: { en: "None", th: "ไม่ใช้" },
+  stopMic: { en: "Stop mic", th: "หยุดไมค์" },
+  driver: { en: "Reason for this call", th: "เหตุผลที่ติดต่อ" },
   home: { en: "Home", th: "หน้าหลัก" },
   inbox: { en: "Inbox", th: "กล่องข้อความ" },
   talk: { en: "Talk to RM", th: "คุยกับ RM" },
