@@ -13,6 +13,7 @@
 - [x] Stream AudioWorklet PCM, optional customer device, upload MP3, and replay.
 - [x] Verify cueType/guardType mapping and five reviewed sections on approval.
 - [x] Test mock regressions, live contract fixtures, browser settings and call flow; commit.
-- [ ] Verify against the real backend — waiting for a reachable URL and response schemas from its owner.
+- [x] Add a static example URL and environment setting; keep MOCK mode active for now.
+- [ ] Verify against the real backend — deferred by the user until they connect their server later.
 
 External backend must supply the listed endpoints and allow browser REST/WebSocket access. Mock mode remains a simulation.

@@ -31,7 +31,7 @@ export function BackendSettings() {
     <Sheet title={t('backendSettings')} open={open} onClose={() => { if (!pending) setOpen(false); }}>
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); void save(url); }}>
         <Field label={t('backendUrl')}>
-          <Input aria-label={t('backendUrl')} type="url" value={url} autoComplete="off" spellCheck={false}
+          <Input aria-label={t('backendUrl')} type="url" value={url} placeholder="https://backend.example.com" autoComplete="off" spellCheck={false}
             onChange={e => setUrl(e.target.value)} disabled={pending} />
         </Field>
         <div className="flex flex-wrap gap-2">
