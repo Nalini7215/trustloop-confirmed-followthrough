@@ -1,10 +1,19 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { api, DEMO_MEETING_ID, type CueKind } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useApi } from "@/lib/use-api";
 import { Button } from "@/components/ui/button";
 import { CueTag, Loading, PageHeader, Panel, RmTabs, cueStyle } from "@/components/trustloop/ui";
 import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/rm/wrapup")({
   head: () => ({
@@ -32,8 +41,29 @@ function Wrapup() {
   const { t, tr } = useI18n();
   const d = useApi(["call", DEMO_MEETING_ID], () => api.getCallState(DEMO_MEETING_ID)).data;
   const state = useApi(["demo"], () => api.getDemoState()).data;
+  const navigate = useNavigate();
+  const [dismissed, setDismissed] = useState(false);
+  const open = state?.asks.filter((x) => !x.done) ?? [];
   return (
     <div>
+      <Dialog open={!dismissed && open.length > 0} onOpenChange={(v) => !v && setDismissed(true)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-cue-compliance">
+              {open.length} {t("requestsNotAddressed")}: {open.map((x) => tr(x.text)).join(", ")}
+            </DialogTitle>
+            <DialogDescription>{t("wrapWarnings")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => void navigate({ to: "/rm/live" })}>
+              {t("goBack")}
+            </Button>
+            <Button variant="destructive" onClick={() => setDismissed(true)}>
+              {t("endAnyway")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <PageHeader
         title={t("wrapupTitle")}
         sub={t("wrapupSub")}

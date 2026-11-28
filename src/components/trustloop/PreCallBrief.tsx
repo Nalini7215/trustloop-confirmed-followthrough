@@ -6,7 +6,6 @@ import { Badge, Meter } from "./controls";
 import { AlertTriangle, History, GraduationCap } from "lucide-react";
 export function PreCallBrief() {
   const { t, tr } = useI18n();
-  const d = useApi(["demo"], () => api.getDemoState()).data;
   const meetings = useApi(["meetings"], () => api.listMeetings()).data;
   const brief = useApi(["brief", DEMO_MEETING_ID], () => api.getBrief(DEMO_MEETING_ID)).data;
   return (
@@ -28,7 +27,11 @@ export function PreCallBrief() {
               <li key={m.id} className="text-xs">
                 <p className="text-muted-foreground">{tr(m.slot)}</p>
                 <p className="mt-1">{tr(m.topic)}</p>
-                <Badge tone="green">{t("customerConfirmedBadge")}</Badge>
+                {m.id === "m-0998" ? (
+                  <Badge tone="amber">{t("refundUnpaid")}</Badge>
+                ) : (
+                  <Badge tone="green">{t("customerConfirmedBadge")}</Badge>
+                )}
               </li>
             ))}
         </ol>
@@ -49,7 +52,7 @@ export function PreCallBrief() {
               {t("whyThis")}
             </summary>
             <p className="mt-3 text-cue-opportunity">
-              {d?.consent.marketing ? t("eligibleCheck") : t("consentNeeded")}
+              {t("eligibleCheck")}
             </p>
             <blockquote className="my-3 border-l-2 border-accent pl-2">
               “{brief?.highlights[0] ? tr(brief.highlights[0]) : t("daughter")}”

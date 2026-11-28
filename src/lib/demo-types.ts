@@ -37,6 +37,7 @@ export interface Theme {
   category: string;
   customers: number;
   rms: number;
+  drivenByFew?: boolean;
   trend: number[];
   change: number;
   quotes: L[];
@@ -80,6 +81,7 @@ export interface GuardEvent {
   at: string;
   type: string;
   detail: L;
+  afterCaption?: string;
 }
 export interface Monitor {
   productId: string;

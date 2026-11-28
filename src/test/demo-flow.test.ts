@@ -19,11 +19,31 @@ describe("mock demo flow", () => {
     const call = await api.getCallState(DEMO_MEETING_ID);
     expect(call.meeting.status).toBe("ended");
     expect(call.cues.map((c) => c.kind).sort()).toEqual([
-      "compliance",
       "confusion",
+      "opportunity",
       "opportunity",
       "scam",
       "tone",
     ]);
+    expect(call.cues.some((c) => c.kind === "compliance")).toBe(false);
+    const d = await api.getDemoState();
+    expect(d.asks.find((a) => a.id === "tuition")?.done).toBe(false);
+    expect(d.guardEvents.some((g) => g.type === "PROMPT_INJECTION_IGNORED" && g.afterCaption)).toBe(true);
+  });
+
+  it("keeps the pilot invitation hidden until the pilot launches", async () => {
+    await api.reset();
+    for (const step of [1, 5, 7, 8]) {
+      await api.demoGoto(step);
+      expect((await api.getDemoState()).invitation).toBeNull();
+    }
+    await api.demoGoto(9);
+    expect((await api.getDemoState()).invitation).toBe("p1");
+  });
+
+  it("only recommends Education Savings, never Payment Relief, for Malee", async () => {
+    await api.reset();
+    const recs = await api.getRecommendations("c-001");
+    expect(recs.map((r) => r.productId)).toEqual(["EDU-SAVE"]);
   });
 });

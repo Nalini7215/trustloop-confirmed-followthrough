@@ -92,7 +92,7 @@ export function createRestApi(root: string, emit: () => void) {
       if (item) { item.done = true; item.at = e.t; }
     }
     if (e.type === 'cost.update') Object.assign(d, { cost: e.cost, tokens: e.tokens, asrSeconds: e.asrSeconds });
-    if (e.type === 'guardrail.event') d.guardEvents.unshift(e.event);
+    if (e.type === 'guardrail.event') { const last = captions[captions.length - 1]; d.guardEvents.unshift(e.event.afterCaption || !last ? e.event : { ...e.event, afterCaption: last.id }); }
     if (e.type === 'ai.paused') d.aiOn = false;
     if (e.type === 'call.ended' || e.type === 'ended') {
       meeting.status = 'ended'; d.connection = 'ended'; partial = undefined;

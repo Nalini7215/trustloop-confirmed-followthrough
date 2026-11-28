@@ -230,6 +230,18 @@ function Live() {
                         {source === "en" ? c.text.th : c.text.en}
                       </p>
                     )}
+                    {d.guardEvents
+                      .filter((g) => g.afterCaption === c.id && g.type === "PROMPT_INJECTION_IGNORED")
+                      .map((g) => (
+                        <p
+                          key={g.id}
+                          title={g.type}
+                          className="trust-enter mt-2 inline-flex items-center gap-1 rounded-full bg-cue-scam px-2 py-0.5 text-[11px] font-semibold text-primary-foreground"
+                        >
+                          <ShieldCheck className="size-3 shrink-0" />
+                          {t("injectionChip")}
+                        </p>
+                      ))}
                   </div>
                 </div>
               ))}

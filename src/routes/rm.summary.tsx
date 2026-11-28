@@ -266,7 +266,7 @@ function SummaryPage() {
                   )}
                 </div>
                 {recs
-                  ?.filter((x) => d.consent.marketing || x.productId === "HARDSHIP")
+                  ?.filter((x) => d.consent.marketing)
                   .map((x) => (
                     <div key={x.id} className="border-b py-3 text-sm">
                       <p className="font-medium">{tr(x.product)}</p>
@@ -301,8 +301,7 @@ function SummaryPage() {
               </section>
               <section className="border-l-2 border-cue-compliance bg-cue-compliance/10 p-4">
                 <h2 className="text-sm font-semibold text-cue-compliance">{t("mandatoryAdded")}</h2>
-                <p className="mt-2 text-xs">{t("insuranceCancel")}</p>
-                <p className="mt-2 text-xs">{t("insurancePay")}</p>
+                <p className="mt-2 text-xs">{t("mandatorySafeAccount")}</p>
               </section>
               <section>
                 <h2 className="mb-3 font-semibold text-primary">{t("sourceTranscript")}</h2>

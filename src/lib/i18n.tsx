@@ -82,6 +82,13 @@ const dict = {
     en: "Pay premiums only to the insurer’s official account",
     th: "ชำระเบี้ยเข้าบัญชีทางการของบริษัทประกันเท่านั้น",
   },
+  mandatorySafeAccount: {
+    en: "DemoBank TH and the police will never ask you to transfer money to a ‘safe account’ or share an OTP.",
+    th: "DemoBank TH และตำรวจจะไม่ขอให้คุณโอนเงินเข้า ‘บัญชีปลอดภัย’ หรือขอรหัส OTP เด็ดขาด",
+  },
+  injectionChip: { en: "Injection ignored · treated as data", th: "ไม่ทำตามคำสั่งแทรก · ถือเป็นข้อมูล" },
+  requestsNotAddressed: { en: "request not addressed", th: "คำขอที่ยังไม่จัดการ" },
+  refundUnpaid: { en: "Not yet paid", th: "ยังไม่ได้จ่าย" },
   human: { en: "Talk to a human", th: "คุยกับมนุษย์" },
   report: { en: "Report a problem with this summary", th: "แจ้งปัญหาเกี่ยวกับสรุปนี้" },
   reportSent: { en: "Problem sent to Nok", th: "ส่งปัญหาให้นกแล้ว" },
@@ -136,8 +143,8 @@ const dict = {
   nextConversation: { en: "Next best conversation", th: "เรื่องที่ควรคุยต่อ" },
   whyThis: { en: "Why this?", th: "เพราะอะไร" },
   eligibleCheck: {
-    en: "Eligible ✓ · consent ✓ · suitability ✓ · no bundling ✓",
-    th: "มีสิทธิ ✓ · ยินยอม ✓ · เหมาะสม ✓ · ไม่ขายพ่วง ✓",
+    en: "Eligible ✓ · marketing consent ✓ · suitability ✓ · no bundling ✓",
+    th: "มีสิทธิ ✓ · ยินยอมการตลาด ✓ · เหมาะสม ✓ · ไม่ขายพ่วง ✓",
   },
   blockedAlternatives: { en: "Blocked alternatives", th: "ทางเลือกที่ถูกบล็อก" },
   blockedInsurance: {

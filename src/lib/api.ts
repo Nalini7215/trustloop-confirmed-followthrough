@@ -19,6 +19,14 @@ import type {
   Theme,
 } from "./demo-types";
 export type { Consent, DemoState, Product, Theme } from "./demo-types";
+const EDU_GOAL_DETAIL = {
+  th: "6 เดือนถึง พ.ค. 2027 · ออม ฿33,300/เดือน เพื่อให้ถึง ฿200,000",
+  en: "6 months to May 2027 · save ฿33,300/month to reach ฿200,000",
+};
+const EDU_FOLLOW_UP = {
+  th: "ยืนยันสนใจเป้าหมายออมเพื่อการศึกษา · ติดตามเพื่อเปิดบัญชี",
+  en: "Confirmed interest in Education Savings Goal · follow up to open",
+};
 export const isThemeVisible = (theme: Pick<Theme, "customers" | "rms">) =>
   theme.customers >= 10 && theme.rms >= 3;
 export const monthlyTuition = (amount: number, months: number) =>
@@ -408,15 +416,7 @@ function createMockApi(): TrustLoopApi {
           {
             id: "hc1",
             title: { th: "เป้าหมายออมเพื่อการศึกษา", en: "Education savings goal" },
-            detail: {
-              th:
-                "ลูกเริ่มมหาวิทยาลัยปี " +
-                (s.demo.signals.find((x) => x.id === "child_university")?.value ?? "2027"),
-              en:
-                "University in " +
-                (s.demo.signals.find((x) => x.id === "child_university")?.value ?? "2027") +
-                " · plan with Nok",
-            },
+            detail: EDU_GOAL_DETAIL,
             productId: "EDU-SAVE",
           },
         ];
@@ -474,7 +474,6 @@ function createMockApi(): TrustLoopApi {
       if (step >= 4) fastForwardCall();
       if (step >= 5) {
         s.demo.reviews = [...REVIEWED_SECTIONS];
-        s.summary.driver = [{ id: "driver-malee", text: { th: "บัญชีถูกอายัดผิดพลาดและเงินคืน ฿350 ยังไม่เข้า", en: "Account frozen in error and the ฿350 refund is still overdue" }, at: 0 }];
       }
       if (step >= 6) {
         s.demo.reviews = [...REVIEWED_SECTIONS];
@@ -492,14 +491,13 @@ function createMockApi(): TrustLoopApi {
         s.demo.productResponses["EDU-SAVE"] = "interested";
         const education = s.recommendations.find(x => x.productId === "EDU-SAVE");
         if (education) education.status = "accepted";
+        const malee = s.customers.find((x) => x.id === DEMO_CUSTOMER_ID);
+        if (malee) malee.reason = EDU_FOLLOW_UP;
         s.demo.homeCards = [
           {
             id: "hc1",
             title: { th: "เป้าหมายออมเพื่อการศึกษา", en: "Education savings goal" },
-            detail: {
-              th: "มหาวิทยาลัยปี 2027 · วางแผนกับนก",
-              en: "University in 2027 · plan with Nok",
-            },
+            detail: EDU_GOAL_DETAIL,
             productId: "EDU-SAVE",
           },
         ];
@@ -618,6 +616,8 @@ function createMockApi(): TrustLoopApi {
         throw new Error("Marketing consent required");
       s.demo.productResponses[id] = response;
       if (date) s.demo.reminders[id] = date;
+      const malee = s.customers.find((x) => x.id === DEMO_CUSTOMER_ID);
+      if (id === "EDU-SAVE" && response === "interested" && malee) malee.reason = EDU_FOLLOW_UP;
       audit("customer", "ตอบข้อเสนอ", response + ": " + id);
       emit();
     },

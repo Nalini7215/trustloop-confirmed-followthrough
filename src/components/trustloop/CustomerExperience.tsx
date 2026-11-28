@@ -340,12 +340,15 @@ function CustomerInbox({ onOpen }: { onOpen: (v: View) => void }) {
       <section>
         <h2 className="mb-3 font-semibold text-primary">{t("suggestedYou")}</h2>
         {recs
-          ?.filter((r) => d.consent.marketing || r.productId === "HARDSHIP")
+          ?.filter((r) => d.consent.marketing)
           .map((r) => {
             const p = products?.find((x) => x.id === r.productId);
             return p ? <ProductCard key={p.id} product={p} reason={tr(r.reason)} /> : null;
           })}
       </section>
+      <p className="border-l-2 border-cue-compliance bg-cue-compliance/10 p-3 text-xs text-cue-compliance">
+        {t("mandatorySafeAccount")}
+      </p>
       {s.status === "customer_confirmed" ? (
         <Badge tone="green">{t("confirmed")}</Badge>
       ) : s.status === "customer_disputed" ? (

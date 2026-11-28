@@ -143,16 +143,16 @@ function Insights() {
                         ) : (
                           <p className="max-w-64 text-xs">{t("hiddenThreshold")}</p>
                         )}
-                        <div className="mt-1 flex flex-wrap gap-1">
+                        {visible && <div className="mt-1 flex flex-wrap gap-1">
                           <Badge>{x.category}</Badge>
-                          {x.change >= 200 && visible && (
+                          {x.change >= 200 && (
                             <Badge tone="red">
                               <span aria-hidden className="trust-spike-dot size-1.5 shrink-0 rounded-full bg-cue-scam" />
                               ↑{x.change}% · {t("spike")}
                             </Badge>
                           )}
-                          {x.rms < 3 && <Badge tone="amber">{t("drivenFew")}</Badge>}
-                        </div>
+                          {x.drivenByFew && <Badge tone="amber">{t("drivenFew")}</Badge>}
+                        </div>}
                       </td>
                       <td className="px-3 font-semibold">{visible ? x.customers : "—"}</td>
                       <td>{visible ? x.rms : "—"}</td>
