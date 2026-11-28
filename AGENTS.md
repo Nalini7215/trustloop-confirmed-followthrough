@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## TrustLoop rules
+- All screens read/write data only through `src/lib/api.ts` (`api`): REST+WebSocket when `VITE_API_BASE_URL` is set, otherwise the in-memory mock (seed in `src/lib/mock-data.ts`). Why: one contract for mock and live demo.
+- Queries run client-side via `useApi` and refresh on `api.onChange`; mock state lives in browser memory, so no SSR loaders for app data.
+- UI labels come from the `src/lib/i18n.tsx` dictionary (TH/EN); content data carries `{ th, en }` pairs. Why: every view has a language toggle.
+- Presenter steps call `api.demoGoto(step)` to force the right state before navigating. Why: the pitch must jump to any step.
+- Cue colours use `cue-opportunity/scam/compliance/tone` tokens in styles.css; blocked items are red + line-through and never shown to customers.

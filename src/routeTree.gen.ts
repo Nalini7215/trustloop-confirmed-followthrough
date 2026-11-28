@@ -10,33 +10,154 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CustomerRouteImport } from './routes/customer'
+import { Route as InsightsRouteImport } from './routes/insights'
+import { Route as PilotsRouteImport } from './routes/pilots'
+import { Route as SecurityRouteImport } from './routes/security'
+import { Route as RmIndexRouteImport } from './routes/rm.index'
+import { Route as RmBriefRouteImport } from './routes/rm.brief'
+import { Route as RmLiveRouteImport } from './routes/rm.live'
+import { Route as RmSummaryRouteImport } from './routes/rm.summary'
+import { Route as RmWrapupRouteImport } from './routes/rm.wrapup'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CustomerRoute = CustomerRouteImport.update({
+  id: '/customer',
+  path: '/customer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InsightsRoute = InsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PilotsRoute = PilotsRouteImport.update({
+  id: '/pilots',
+  path: '/pilots',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SecurityRoute = SecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RmIndexRoute = RmIndexRouteImport.update({
+  id: '/rm/',
+  path: '/rm/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RmBriefRoute = RmBriefRouteImport.update({
+  id: '/rm/brief',
+  path: '/rm/brief',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RmLiveRoute = RmLiveRouteImport.update({
+  id: '/rm/live',
+  path: '/rm/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RmSummaryRoute = RmSummaryRouteImport.update({
+  id: '/rm/summary',
+  path: '/rm/summary',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RmWrapupRoute = RmWrapupRouteImport.update({
+  id: '/rm/wrapup',
+  path: '/rm/wrapup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/customer': typeof CustomerRoute
+  '/insights': typeof InsightsRoute
+  '/pilots': typeof PilotsRoute
+  '/security': typeof SecurityRoute
+  '/rm/brief': typeof RmBriefRoute
+  '/rm/live': typeof RmLiveRoute
+  '/rm/summary': typeof RmSummaryRoute
+  '/rm/wrapup': typeof RmWrapupRoute
+  '/rm/': typeof RmIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/customer': typeof CustomerRoute
+  '/insights': typeof InsightsRoute
+  '/pilots': typeof PilotsRoute
+  '/security': typeof SecurityRoute
+  '/rm/brief': typeof RmBriefRoute
+  '/rm/live': typeof RmLiveRoute
+  '/rm/summary': typeof RmSummaryRoute
+  '/rm/wrapup': typeof RmWrapupRoute
+  '/rm': typeof RmIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/customer': typeof CustomerRoute
+  '/insights': typeof InsightsRoute
+  '/pilots': typeof PilotsRoute
+  '/security': typeof SecurityRoute
+  '/rm/brief': typeof RmBriefRoute
+  '/rm/live': typeof RmLiveRoute
+  '/rm/summary': typeof RmSummaryRoute
+  '/rm/wrapup': typeof RmWrapupRoute
+  '/rm/': typeof RmIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/customer'
+    | '/insights'
+    | '/pilots'
+    | '/security'
+    | '/rm/brief'
+    | '/rm/live'
+    | '/rm/summary'
+    | '/rm/wrapup'
+    | '/rm/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/customer'
+    | '/insights'
+    | '/pilots'
+    | '/security'
+    | '/rm/brief'
+    | '/rm/live'
+    | '/rm/summary'
+    | '/rm/wrapup'
+    | '/rm'
+  id:
+    | '__root__'
+    | '/'
+    | '/customer'
+    | '/insights'
+    | '/pilots'
+    | '/security'
+    | '/rm/brief'
+    | '/rm/live'
+    | '/rm/summary'
+    | '/rm/wrapup'
+    | '/rm/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CustomerRoute: typeof CustomerRoute
+  InsightsRoute: typeof InsightsRoute
+  PilotsRoute: typeof PilotsRoute
+  SecurityRoute: typeof SecurityRoute
+  RmBriefRoute: typeof RmBriefRoute
+  RmLiveRoute: typeof RmLiveRoute
+  RmSummaryRoute: typeof RmSummaryRoute
+  RmWrapupRoute: typeof RmWrapupRoute
+  RmIndexRoute: typeof RmIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +169,83 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/customer': {
+      id: '/customer'
+      path: '/customer'
+      fullPath: '/customer'
+      preLoaderRoute: typeof CustomerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/insights': {
+      id: '/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof InsightsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pilots': {
+      id: '/pilots'
+      path: '/pilots'
+      fullPath: '/pilots'
+      preLoaderRoute: typeof PilotsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/security': {
+      id: '/security'
+      path: '/security'
+      fullPath: '/security'
+      preLoaderRoute: typeof SecurityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rm/': {
+      id: '/rm/'
+      path: '/rm'
+      fullPath: '/rm/'
+      preLoaderRoute: typeof RmIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rm/brief': {
+      id: '/rm/brief'
+      path: '/rm/brief'
+      fullPath: '/rm/brief'
+      preLoaderRoute: typeof RmBriefRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rm/live': {
+      id: '/rm/live'
+      path: '/rm/live'
+      fullPath: '/rm/live'
+      preLoaderRoute: typeof RmLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rm/summary': {
+      id: '/rm/summary'
+      path: '/rm/summary'
+      fullPath: '/rm/summary'
+      preLoaderRoute: typeof RmSummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rm/wrapup': {
+      id: '/rm/wrapup'
+      path: '/rm/wrapup'
+      fullPath: '/rm/wrapup'
+      preLoaderRoute: typeof RmWrapupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CustomerRoute: CustomerRoute,
+  InsightsRoute: InsightsRoute,
+  PilotsRoute: PilotsRoute,
+  SecurityRoute: SecurityRoute,
+  RmBriefRoute: RmBriefRoute,
+  RmLiveRoute: RmLiveRoute,
+  RmSummaryRoute: RmSummaryRoute,
+  RmWrapupRoute: RmWrapupRoute,
+  RmIndexRoute: RmIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
